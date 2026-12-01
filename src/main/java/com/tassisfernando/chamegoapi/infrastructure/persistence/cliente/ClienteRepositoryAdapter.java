@@ -26,7 +26,10 @@ public class ClienteRepositoryAdapter implements ClienteRepository {
 
     @Override
     public Cliente salvar(Cliente cliente) {
-        return mapper.paraDominio(jpaRepository.save(mapper.paraJpa(cliente)));
+        ClienteJpaEntity entidade =
+                jpaRepository.findById(cliente.id()).orElseGet(ClienteJpaEntity::new);
+        mapper.preencherEntidade(entidade, cliente);
+        return mapper.paraDominio(jpaRepository.save(entidade));
     }
 
     @Override

@@ -3,10 +3,14 @@ package com.tassisfernando.chamegoapi.infrastructure.persistence.pedido;
 import com.tassisfernando.chamegoapi.domain.compartilhado.Dinheiro;
 import com.tassisfernando.chamegoapi.domain.compartilhado.PercentualDesconto;
 import com.tassisfernando.chamegoapi.domain.compartilhado.Pagina;
+import com.tassisfernando.chamegoapi.domain.pedido.CondicaoPagamento;
+import com.tassisfernando.chamegoapi.domain.pedido.FormaPagamento;
 import com.tassisfernando.chamegoapi.domain.pedido.ItemPedido;
 import com.tassisfernando.chamegoapi.domain.pedido.NaturezaPedido;
 import com.tassisfernando.chamegoapi.domain.pedido.Pedido;
 import com.tassisfernando.chamegoapi.domain.pedido.PedidoRepository;
+import com.tassisfernando.chamegoapi.domain.pedido.StatusEntrega;
+import com.tassisfernando.chamegoapi.domain.pedido.StatusPagamento;
 import com.tassisfernando.chamegoapi.domain.pedido.StatusPedido;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -94,6 +98,13 @@ public class PedidoRepositoryAdapter implements PedidoRepository {
         entidade.setObservacao(pedido.observacao());
         entidade.setDescontoPercentual(pedido.descontoPercentual().valor());
         entidade.setDataEntrega(pedido.dataEntrega());
+        entidade.setFormaPagamento(pedido.formaPagamento().name());
+        entidade.setCondicaoPagamento(pedido.condicaoPagamento().name());
+        entidade.setValorEntrada(pedido.valorEntrada().valor());
+        entidade.setDataPagamentoRestante(pedido.dataPagamentoRestante());
+        entidade.setNumeroParcelas(pedido.numeroParcelas());
+        entidade.setStatusPagamento(pedido.statusPagamento().name());
+        entidade.setStatusEntrega(pedido.statusEntrega().name());
         entidade.getItens().clear();
         for (ItemPedido item : pedido.itens()) {
             ItemPedidoJpaEntity linha = new ItemPedidoJpaEntity();
@@ -127,6 +138,13 @@ public class PedidoRepositoryAdapter implements PedidoRepository {
                 entidade.getObservacao(),
                 PercentualDesconto.de(entidade.getDescontoPercentual()),
                 entidade.getDataEntrega(),
+                FormaPagamento.valueOf(entidade.getFormaPagamento()),
+                CondicaoPagamento.valueOf(entidade.getCondicaoPagamento()),
+                entidade.getValorEntrada(),
+                entidade.getDataPagamentoRestante(),
+                entidade.getNumeroParcelas(),
+                StatusPagamento.valueOf(entidade.getStatusPagamento()),
+                StatusEntrega.valueOf(entidade.getStatusEntrega()),
                 itens);
     }
 }

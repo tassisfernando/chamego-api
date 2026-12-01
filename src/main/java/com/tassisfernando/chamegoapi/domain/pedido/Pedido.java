@@ -4,6 +4,7 @@ import com.tassisfernando.chamegoapi.domain.compartilhado.Dinheiro;
 import com.tassisfernando.chamegoapi.domain.compartilhado.PercentualDesconto;
 import com.tassisfernando.chamegoapi.domain.compartilhado.RegraDeNegocioViolada;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -19,6 +20,13 @@ public final class Pedido {
     private String observacao;
     private PercentualDesconto descontoPercentual;
     private LocalDate dataEntrega;
+    private FormaPagamento formaPagamento;
+    private CondicaoPagamento condicaoPagamento;
+    private Dinheiro valorEntrada;
+    private LocalDate dataPagamentoRestante;
+    private int numeroParcelas;
+    private StatusPagamento statusPagamento;
+    private StatusEntrega statusEntrega;
     private final List<ItemPedido> itens;
 
     private Pedido(
@@ -30,6 +38,13 @@ public final class Pedido {
             String observacao,
             PercentualDesconto descontoPercentual,
             LocalDate dataEntrega,
+            FormaPagamento formaPagamento,
+            CondicaoPagamento condicaoPagamento,
+            Dinheiro valorEntrada,
+            LocalDate dataPagamentoRestante,
+            int numeroParcelas,
+            StatusPagamento statusPagamento,
+            StatusEntrega statusEntrega,
             List<ItemPedido> itens) {
         if (clienteId == null) {
             throw new RegraDeNegocioViolada("cliente do pedido é obrigatório");
@@ -42,6 +57,13 @@ public final class Pedido {
         this.observacao = observacao;
         this.descontoPercentual = descontoPercentual == null ? PercentualDesconto.zero() : descontoPercentual;
         this.dataEntrega = dataEntrega;
+        this.formaPagamento = formaPagamento == null ? FormaPagamento.PIX : formaPagamento;
+        this.condicaoPagamento = condicaoPagamento == null ? CondicaoPagamento.A_VISTA : condicaoPagamento;
+        this.valorEntrada = valorEntrada == null ? Dinheiro.zero() : valorEntrada;
+        this.dataPagamentoRestante = dataPagamentoRestante;
+        this.numeroParcelas = numeroParcelas < 1 ? 1 : numeroParcelas;
+        this.statusPagamento = statusPagamento == null ? StatusPagamento.PENDENTE : statusPagamento;
+        this.statusEntrega = statusEntrega == null ? StatusEntrega.PENDENTE : statusEntrega;
         this.itens = new ArrayList<>(itens == null ? List.of() : itens);
     }
 
@@ -64,6 +86,13 @@ public final class Pedido {
                 observacao,
                 PercentualDesconto.zero(),
                 dataEntrega,
+                FormaPagamento.PIX,
+                CondicaoPagamento.A_VISTA,
+                Dinheiro.zero(),
+                null,
+                1,
+                StatusPagamento.PENDENTE,
+                StatusEntrega.PENDENTE,
                 List.of());
     }
 
@@ -90,6 +119,42 @@ public final class Pedido {
             PercentualDesconto descontoPercentual,
             LocalDate dataEntrega,
             List<ItemPedido> itens) {
+        return reconstituir(
+                id,
+                clienteId,
+                dataPedido,
+                status,
+                natureza,
+                observacao,
+                descontoPercentual,
+                dataEntrega,
+                null,
+                null,
+                null,
+                null,
+                1,
+                null,
+                null,
+                itens);
+    }
+
+    public static Pedido reconstituir(
+            UUID id,
+            UUID clienteId,
+            LocalDate dataPedido,
+            StatusPedido status,
+            NaturezaPedido natureza,
+            String observacao,
+            PercentualDesconto descontoPercentual,
+            LocalDate dataEntrega,
+            FormaPagamento formaPagamento,
+            CondicaoPagamento condicaoPagamento,
+            BigDecimal valorEntrada,
+            LocalDate dataPagamentoRestante,
+            Integer numeroParcelas,
+            StatusPagamento statusPagamento,
+            StatusEntrega statusEntrega,
+            List<ItemPedido> itens) {
         return new Pedido(
                 id,
                 clienteId,
@@ -99,6 +164,13 @@ public final class Pedido {
                 observacao,
                 descontoPercentual,
                 dataEntrega,
+                formaPagamento,
+                condicaoPagamento,
+                Dinheiro.de(valorEntrada),
+                dataPagamentoRestante,
+                numeroParcelas == null ? 1 : numeroParcelas,
+                statusPagamento,
+                statusEntrega,
                 itens);
     }
 
@@ -115,6 +187,49 @@ public final class Pedido {
     /** Data combinada com a cliente. Pode ser ajustada mesmo depois da confirmação. */
     public void definirDataEntrega(LocalDate dataEntrega) {
         this.dataEntrega = dataEntrega;
+    }
+
+    public void definirPagamento(
+            FormaPagamento forma,
+            CondicaoPagamento condicao,
+            BigDecimal valorEntrada,
+            LocalDate dataPagamentoRestante,
+            Integer numeroParcelas) {
+        PedidoPagamento.aplicar(this, forma, condicao, valorEntrada, dataPagamentoRestante, numeroParcelas);
+    }
+
+    void definirDadosPagamentoInterno(
+            FormaPagamento forma,
+            CondicaoPagamento condicao,
+            Dinheiro valorEntrada,
+            LocalDate dataPagamentoRestante,
+            int numeroParcelas,
+            StatusPagamento statusPagamento) {
+        this.formaPagamento = forma;
+        this.condicaoPagamento = condicao;
+        this.valorEntrada = valorEntrada;
+        this.dataPagamentoRestante = dataPagamentoRestante;
+        this.numeroParcelas = numeroParcelas;
+        this.statusPagamento = statusPagamento;
+    }
+
+    public void marcarComoEntregue() {
+        if (status == StatusPedido.CANCELADO) {
+            throw new RegraDeNegocioViolada("pedido cancelado não pode ser marcado como entregue");
+        }
+        this.statusEntrega = StatusEntrega.ENTREGUE;
+    }
+
+    public void reverterEntrega() {
+        this.statusEntrega = StatusEntrega.PENDENTE;
+    }
+
+    public Dinheiro valorRestante() {
+        return PedidoPagamento.valorRestante(this);
+    }
+
+    public boolean estaEntregue() {
+        return statusEntrega == StatusEntrega.ENTREGUE;
     }
 
     public void confirmar() {
@@ -227,6 +342,34 @@ public final class Pedido {
 
     public LocalDate dataEntrega() {
         return dataEntrega;
+    }
+
+    public FormaPagamento formaPagamento() {
+        return formaPagamento;
+    }
+
+    public CondicaoPagamento condicaoPagamento() {
+        return condicaoPagamento;
+    }
+
+    public Dinheiro valorEntrada() {
+        return valorEntrada;
+    }
+
+    public LocalDate dataPagamentoRestante() {
+        return dataPagamentoRestante;
+    }
+
+    public int numeroParcelas() {
+        return numeroParcelas;
+    }
+
+    public StatusPagamento statusPagamento() {
+        return statusPagamento;
+    }
+
+    public StatusEntrega statusEntrega() {
+        return statusEntrega;
     }
 
     public List<ItemPedido> itens() {

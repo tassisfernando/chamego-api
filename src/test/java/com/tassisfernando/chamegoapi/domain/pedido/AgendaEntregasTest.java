@@ -34,6 +34,14 @@ class AgendaEntregasTest {
         assertFalse(AgendaEntregas.entregaHoje(canceladoHoje, hoje));
         assertFalse(AgendaEntregas.entregaProxima(canceladoHoje, hoje, 7));
         assertFalse(AgendaEntregas.contaNaAgenda(semData));
+
+        Pedido jaEntregue = pedido(hoje.minusDays(2), StatusPedido.CONFIRMADO);
+        jaEntregue.marcarComoEntregue();
+        assertFalse(AgendaEntregas.contaNaAgenda(jaEntregue));
+        assertFalse(AgendaEntregas.entregaAtrasada(jaEntregue, hoje));
+
+        Pedido atrasado = pedido(hoje.minusDays(1), StatusPedido.CONFIRMADO);
+        assertTrue(AgendaEntregas.entregaAtrasada(atrasado, hoje));
     }
 
     private static Pedido pedido(LocalDate dataEntrega, StatusPedido status) {

@@ -69,6 +69,13 @@ public class RegistrarPedidoUseCase {
             pedido.registrarComoOrcamento();
         }
 
+        pedido.definirPagamento(
+                comando.formaPagamento(),
+                comando.condicaoPagamento(),
+                comando.valorEntrada(),
+                comando.dataPagamentoRestante(),
+                comando.numeroParcelas());
+
         return pedidoRepository.salvar(pedido);
     }
 }

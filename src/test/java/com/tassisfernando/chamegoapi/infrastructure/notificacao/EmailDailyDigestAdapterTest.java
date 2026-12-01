@@ -1,54 +1,97 @@
 package com.tassisfernando.chamegoapi.infrastructure.notificacao;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.tassisfernando.chamegoapi.infrastructure.config.ChamegoDigestNotificacaoProperties;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.ArgumentCaptor;
-import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.web.client.RestClient;
 
-import jakarta.mail.Session;
-import jakarta.mail.internet.MimeMessage;
-import java.util.Properties;
+import com.sun.net.httpserver.HttpServer;
 
+import java.io.IOException;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
+import java.util.concurrent.atomic.AtomicReference;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
-@ExtendWith(MockitoExtension.class)
 class EmailDailyDigestAdapterTest {
 
-    @Mock
-    private JavaMailSender mailSender;
+    private static final String EMAIL_PROP = "tsfernando72@gmail.com";
+    private static final String FROM = "Chamego <onboarding@resend.dev>";
+    private static final ObjectMapper JSON = new ObjectMapper();
 
     @Test
-    void registraNoLogQuandoUsuarioSmtpVazio() {
-        var adapter = new EmailDailyDigestAdapter(null, "");
+    void registraNoLogQuandoApiKeyVazia() {
+        var digest = new ChamegoDigestNotificacaoProperties(true, false, EMAIL_PROP, "", FROM);
+        var adapter = new EmailDailyDigestAdapter(digest, RestClient.builder().build());
 
-        assertFalse(adapter.enviarResumo("tsfernando72@gmail.com", "Assunto", "Corpo", "<p>HTML</p>"));
+        assertFalse(adapter.enviarResumo(EMAIL_PROP, "Assunto", "Corpo", "<p>HTML</p>"));
     }
 
     @Test
-    void enviaQuandoSmtpConfigurado() throws Exception {
-        Session session = Session.getDefaultInstance(new Properties());
-        when(mailSender.createMimeMessage()).thenReturn(new MimeMessage(session));
-        var adapter = new EmailDailyDigestAdapter(mailSender, "conta@gmail.com");
+    void enviaPayloadResendComHeadersEHtmll() throws Exception {
+        AtomicReference<String> authorization = new AtomicReference<>();
+        AtomicReference<String> contentType = new AtomicReference<>();
+        AtomicReference<String> corpo = new AtomicReference<>();
+        HttpServer servidor = servidorFake((exchange) -> {
+            authorization.set(exchange.getRequestHeaders().getFirst("Authorization"));
+            contentType.set(exchange.getRequestHeaders().getFirst("Content-Type"));
+            corpo.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+            byte[] resposta = "{\"id\":\"email_123\"}".getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(200, resposta.length);
+            exchange.getResponseBody().write(resposta);
+            exchange.close();
+        });
+        try {
+            var digest = new ChamegoDigestNotificacaoProperties(true, false, EMAIL_PROP, "re_test_key", FROM);
+            var client = RestClient.builder().baseUrl(baseUrl(servidor)).build();
+            var adapter = new EmailDailyDigestAdapter(digest, client);
+            String html = "<p><a href=\"https://wa.me/5531988887777\">WhatsApp</a></p>";
 
-        assertTrue(adapter.enviarResumo("tsfernando72@gmail.com", "Assunto", "Corpo", "<p>HTML</p>"));
+            assertTrue(adapter.enviarResumo(EMAIL_PROP, "Resumo Diário Chamego", "Corpo", html));
 
-        verify(mailSender).send(any(MimeMessage.class));
+            assertEquals("Bearer re_test_key", authorization.get());
+            assertTrue(contentType.get().startsWith("application/json"));
+            JsonNode json = JSON.readTree(corpo.get());
+            assertEquals(FROM, json.get("from").asText());
+            assertEquals(EMAIL_PROP, json.get("to").get(0).asText());
+            assertEquals("Resumo Diário Chamego", json.get("subject").asText());
+            assertTrue(json.get("html").asText().contains("https://wa.me/5531988887777"));
+        } finally {
+            servidor.stop(0);
+        }
     }
 
     @Test
-    void naoPropagaFalhaDeSmtp() throws Exception {
-        Session session = Session.getDefaultInstance(new Properties());
-        when(mailSender.createMimeMessage()).thenReturn(new MimeMessage(session));
-        doThrow(new org.springframework.mail.MailSendException("falha")).when(mailSender).send(any(MimeMessage.class));
-        var adapter = new EmailDailyDigestAdapter(mailSender, "conta@gmail.com");
+    void naoPropagaFalhaDaApiResend() throws Exception {
+        HttpServer servidor = servidorFake((exchange) -> {
+            byte[] resposta = "{\"message\":\"Invalid API key\"}".getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(403, resposta.length);
+            exchange.getResponseBody().write(resposta);
+            exchange.close();
+        });
+        try {
+            var digest = new ChamegoDigestNotificacaoProperties(true, false, EMAIL_PROP, "re_invalid", FROM);
+            var client = RestClient.builder().baseUrl(baseUrl(servidor)).build();
+            var adapter = new EmailDailyDigestAdapter(digest, client);
 
-        assertFalse(adapter.enviarResumo("destino@gmail.com", "Assunto", "Corpo", "<p>x</p>"));
+            assertFalse(adapter.enviarResumo("destino@gmail.com", "Assunto", "Corpo", "<p>x</p>"));
+        } finally {
+            servidor.stop(0);
+        }
+    }
+
+    private static HttpServer servidorFake(com.sun.net.httpserver.HttpHandler handler) throws IOException {
+        HttpServer servidor = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
+        servidor.createContext("/emails", handler);
+        servidor.start();
+        return servidor;
+    }
+
+    private static String baseUrl(HttpServer servidor) {
+        return "http://localhost:" + servidor.getAddress().getPort();
     }
 }

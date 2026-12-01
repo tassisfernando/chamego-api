@@ -2,6 +2,7 @@ package com.tassisfernando.chamegoapi.infrastructure.web.pedido;
 
 import com.tassisfernando.chamegoapi.application.pedido.AtualizarPedidoComando;
 import com.tassisfernando.chamegoapi.application.pedido.AtualizarPedidoUseCase;
+import com.tassisfernando.chamegoapi.application.pedido.AtualizarStatusEntregaUseCase;
 import com.tassisfernando.chamegoapi.application.pedido.ConverterOrcamentoEmVendaUseCase;
 import com.tassisfernando.chamegoapi.application.pedido.ExcluirPedidoUseCase;
 import com.tassisfernando.chamegoapi.application.pedido.ListarEntregasAgendadasUseCase;
@@ -9,10 +10,14 @@ import com.tassisfernando.chamegoapi.application.pedido.PainelEntregas;
 import com.tassisfernando.chamegoapi.application.pedido.RegistrarPedidoComando;
 import com.tassisfernando.chamegoapi.application.pedido.RegistrarPedidoUseCase;
 import com.tassisfernando.chamegoapi.domain.compartilhado.PeriodoOperacao;
+import com.tassisfernando.chamegoapi.domain.pedido.CondicaoPagamento;
+import com.tassisfernando.chamegoapi.domain.pedido.FormaPagamento;
 import com.tassisfernando.chamegoapi.domain.pedido.ItemPedido;
 import com.tassisfernando.chamegoapi.domain.pedido.NaturezaPedido;
 import com.tassisfernando.chamegoapi.domain.pedido.Pedido;
 import com.tassisfernando.chamegoapi.domain.pedido.PedidoRepository;
+import com.tassisfernando.chamegoapi.domain.pedido.StatusEntrega;
+import com.tassisfernando.chamegoapi.domain.pedido.StatusPagamento;
 import com.tassisfernando.chamegoapi.domain.pedido.StatusPedido;
 import com.tassisfernando.chamegoapi.infrastructure.web.compartilhado.PaginaResposta;
 import jakarta.validation.Valid;
@@ -26,6 +31,7 @@ import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -50,6 +56,7 @@ public class PedidoController {
     private final ExcluirPedidoUseCase excluirPedidoUseCase;
     private final PedidoRepository pedidoRepository;
     private final ListarEntregasAgendadasUseCase listarEntregasAgendadasUseCase;
+    private final AtualizarStatusEntregaUseCase atualizarStatusEntregaUseCase;
 
     public PedidoController(
             RegistrarPedidoUseCase registrarPedidoUseCase,
@@ -57,13 +64,15 @@ public class PedidoController {
             ConverterOrcamentoEmVendaUseCase converterOrcamentoEmVendaUseCase,
             ExcluirPedidoUseCase excluirPedidoUseCase,
             PedidoRepository pedidoRepository,
-            ListarEntregasAgendadasUseCase listarEntregasAgendadasUseCase) {
+            ListarEntregasAgendadasUseCase listarEntregasAgendadasUseCase,
+            AtualizarStatusEntregaUseCase atualizarStatusEntregaUseCase) {
         this.registrarPedidoUseCase = registrarPedidoUseCase;
         this.atualizarPedidoUseCase = atualizarPedidoUseCase;
         this.converterOrcamentoEmVendaUseCase = converterOrcamentoEmVendaUseCase;
         this.excluirPedidoUseCase = excluirPedidoUseCase;
         this.pedidoRepository = pedidoRepository;
         this.listarEntregasAgendadasUseCase = listarEntregasAgendadasUseCase;
+        this.atualizarStatusEntregaUseCase = atualizarStatusEntregaUseCase;
     }
 
     @GetMapping("/entregas/painel")
@@ -101,7 +110,12 @@ public class PedidoController {
                 requisicao.descontoPercentual(),
                 requisicao.confirmarVendaEfetivo(),
                 requisicao.itens().stream().map(RegistrarPedidoRequisicao.ItemRequisicao::paraComando).toList(),
-                requisicao.dataEntrega()));
+                requisicao.dataEntrega(),
+                requisicao.formaPagamento(),
+                requisicao.condicaoPagamento(),
+                requisicao.valorEntrada(),
+                requisicao.dataPagamentoRestante(),
+                requisicao.numeroParcelas()));
         return PedidoResposta.de(pedido);
     }
 
@@ -122,8 +136,19 @@ public class PedidoController {
                 requisicao.observacao(),
                 requisicao.descontoPercentual(),
                 requisicao.itens().stream().map(RegistrarPedidoRequisicao.ItemRequisicao::paraComando).toList(),
-                requisicao.dataEntrega()));
+                requisicao.dataEntrega(),
+                requisicao.formaPagamento(),
+                requisicao.condicaoPagamento(),
+                requisicao.valorEntrada(),
+                requisicao.dataPagamentoRestante(),
+                requisicao.numeroParcelas()));
         return PedidoResposta.de(pedido);
+    }
+
+    @PatchMapping("/{id}/status-entrega")
+    public PedidoResposta atualizarStatusEntrega(
+            @PathVariable UUID id, @Valid @RequestBody AtualizarStatusEntregaRequisicao requisicao) {
+        return PedidoResposta.de(atualizarStatusEntregaUseCase.executar(id, requisicao.statusEntrega()));
     }
 
     @DeleteMapping("/{id}")
@@ -140,8 +165,15 @@ public class PedidoController {
             String observacao,
             @DecimalMin("0.00") @DecimalMax("100.00") BigDecimal descontoPercentual,
             LocalDate dataEntrega,
+            FormaPagamento formaPagamento,
+            CondicaoPagamento condicaoPagamento,
+            @DecimalMin("0.00") BigDecimal valorEntrada,
+            LocalDate dataPagamentoRestante,
+            Integer numeroParcelas,
             @NotEmpty @Valid List<RegistrarPedidoRequisicao.ItemRequisicao> itens) {
     }
+
+    public record AtualizarStatusEntregaRequisicao(@NotNull StatusEntrega statusEntrega) {}
 
     public record PedidoResposta(
             UUID id,
@@ -155,6 +187,14 @@ public class PedidoController {
             BigDecimal valorTotal,
             BigDecimal lucroBruto,
             LocalDate dataEntrega,
+            FormaPagamento formaPagamento,
+            CondicaoPagamento condicaoPagamento,
+            BigDecimal valorEntrada,
+            BigDecimal valorRestante,
+            LocalDate dataPagamentoRestante,
+            int numeroParcelas,
+            StatusPagamento statusPagamento,
+            StatusEntrega statusEntrega,
             List<ItemResposta> itens) {
 
         static PedidoResposta de(Pedido pedido) {
@@ -170,6 +210,14 @@ public class PedidoController {
                     pedido.valorTotal().valor(),
                     pedido.lucroBruto().valor(),
                     pedido.dataEntrega(),
+                    pedido.formaPagamento(),
+                    pedido.condicaoPagamento(),
+                    pedido.valorEntrada().valor(),
+                    pedido.valorRestante().valor(),
+                    pedido.dataPagamentoRestante(),
+                    pedido.numeroParcelas(),
+                    pedido.statusPagamento(),
+                    pedido.statusEntrega(),
                     pedido.itens().stream().map(ItemResposta::de).toList());
         }
     }

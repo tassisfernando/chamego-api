@@ -2,9 +2,11 @@ package com.tassisfernando.chamegoapi.application.notificacao;
 
 import com.tassisfernando.chamegoapi.domain.cliente.Cliente;
 import com.tassisfernando.chamegoapi.domain.cliente.ClienteRepository;
+import com.tassisfernando.chamegoapi.domain.pedido.AgendaEntregas;
 import com.tassisfernando.chamegoapi.domain.pedido.ItemPedido;
 import com.tassisfernando.chamegoapi.domain.pedido.Pedido;
 import com.tassisfernando.chamegoapi.domain.pedido.PedidoRepository;
+import com.tassisfernando.chamegoapi.domain.pedido.StatusPedido;
 import com.tassisfernando.chamegoapi.domain.produto.ProdutoRepository;
 import com.tassisfernando.chamegoapi.infrastructure.config.ChamegoDigestNotificacaoProperties;
 import org.springframework.stereotype.Service;
@@ -61,7 +63,10 @@ public class SendDailyOwnerDigestUseCase {
                 .stream()
                 .filter(Cliente::ativo)
                 .toList();
-        List<Pedido> entregas = pedidoRepository.listarPorDataEntrega(referencia, referencia);
+        List<Pedido> entregas = pedidoRepository.listarPorDataEntrega(referencia, referencia).stream()
+                .filter(p -> p.status() != StatusPedido.CANCELADO)
+                .filter(AgendaEntregas::contaNaAgenda)
+                .toList();
 
         var linhasAniversario = aniversariantes.stream()
                 .map(cliente -> new MensagemResumoDiarioProprietaria.AniversarianteLinha(

@@ -8,12 +8,14 @@ import com.tassisfernando.chamegoapi.domain.compartilhado.RegraDeNegocioViolada;
 import com.tassisfernando.chamegoapi.domain.pedido.ItemPedido;
 import com.tassisfernando.chamegoapi.domain.pedido.Pedido;
 import com.tassisfernando.chamegoapi.domain.pedido.PedidoRepository;
+import com.tassisfernando.chamegoapi.domain.pedido.PedidoPagamento;
 import com.tassisfernando.chamegoapi.domain.pedido.StatusPedido;
 import com.tassisfernando.chamegoapi.domain.produto.Produto;
 import com.tassisfernando.chamegoapi.domain.produto.ProdutoRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -69,6 +71,8 @@ public class AtualizarPedidoUseCase {
                         ? StatusPedido.ORCAMENTO
                         : StatusPedido.RASCUNHO;
 
+        LocalDate dataEntrega = comando.dataEntrega() != null ? comando.dataEntrega() : atual.dataEntrega();
+
         Pedido atualizado = Pedido.reconstituir(
                 atual.id(),
                 comando.clienteId(),
@@ -77,7 +81,14 @@ public class AtualizarPedidoUseCase {
                 comando.natureza() == null ? atual.natureza() : comando.natureza(),
                 comando.observacao(),
                 PercentualDesconto.de(comando.descontoPercentual()),
-                comando.dataEntrega(),
+                dataEntrega,
+                atual.formaPagamento(),
+                atual.condicaoPagamento(),
+                atual.valorEntrada().valor(),
+                atual.dataPagamentoRestante(),
+                atual.numeroParcelas(),
+                atual.statusPagamento(),
+                atual.statusEntrega(),
                 List.of());
 
         for (ItemPedido item : novosItens) {
@@ -91,6 +102,18 @@ public class AtualizarPedidoUseCase {
             atualizado.registrarComoOrcamento();
         } else if (novoStatus == StatusPedido.CANCELADO) {
             atualizado.cancelar();
+        }
+
+        if (comando.dadosPagamento().informado()) {
+            var pag = comando.dadosPagamento();
+            PedidoPagamento.aplicarMesclando(
+                    atualizado,
+                    atual,
+                    pag.formaPagamento(),
+                    pag.condicaoPagamento(),
+                    pag.valorEntrada(),
+                    pag.dataPagamentoRestante(),
+                    pag.numeroParcelas());
         }
 
         return pedidoRepository.salvar(atualizado);

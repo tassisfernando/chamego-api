@@ -10,7 +10,19 @@ public final class AgendaEntregas {
     public static boolean contaNaAgenda(Pedido pedido) {
         return pedido != null
                 && pedido.status() != StatusPedido.CANCELADO
-                && pedido.dataEntrega() != null;
+                && pedido.dataEntrega() != null
+                && pedido.statusEntrega() != StatusEntrega.ENTREGUE;
+    }
+
+    /** Pedido com data de entrega passada e ainda não entregue (exclui cancelados). */
+    public static boolean entregaAtrasada(Pedido pedido, LocalDate hoje) {
+        if (pedido == null || pedido.status() == StatusPedido.CANCELADO || pedido.dataEntrega() == null) {
+            return false;
+        }
+        if (pedido.statusEntrega() == StatusEntrega.ENTREGUE) {
+            return false;
+        }
+        return pedido.dataEntrega().isBefore(hoje);
     }
 
     public static boolean entregaHoje(Pedido pedido, LocalDate hoje) {

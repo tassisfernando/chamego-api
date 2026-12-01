@@ -72,6 +72,7 @@ public class ListarEntregasAgendadasUseCase {
                 pedido.status(),
                 resumoItens(pedido, nomesProduto),
                 pedido.valorTotal().valor(),
+                pedido.statusEntrega(),
                 dias == 0,
                 (int) dias);
     }

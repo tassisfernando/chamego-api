@@ -1,8 +1,11 @@
 package com.tassisfernando.chamegoapi.application.pedido;
 
+import com.tassisfernando.chamegoapi.domain.pedido.CondicaoPagamento;
+import com.tassisfernando.chamegoapi.domain.pedido.FormaPagamento;
 import com.tassisfernando.chamegoapi.domain.pedido.NaturezaPedido;
 import com.tassisfernando.chamegoapi.domain.pedido.StatusPedido;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
@@ -14,9 +17,14 @@ public record AtualizarPedidoComando(
         NaturezaPedido natureza,
         StatusPedido status,
         String observacao,
-        java.math.BigDecimal descontoPercentual,
+        BigDecimal descontoPercentual,
         List<ItemPedidoComando> itens,
-        LocalDate dataEntrega) {
+        LocalDate dataEntrega,
+        FormaPagamento formaPagamento,
+        CondicaoPagamento condicaoPagamento,
+        BigDecimal valorEntrada,
+        LocalDate dataPagamentoRestante,
+        Integer numeroParcelas) {
 
     public AtualizarPedidoComando(
             UUID id,
@@ -27,6 +35,25 @@ public record AtualizarPedidoComando(
             String observacao,
             java.math.BigDecimal descontoPercentual,
             List<ItemPedidoComando> itens) {
-        this(id, clienteId, dataPedido, natureza, status, observacao, descontoPercentual, itens, null);
+        this(
+                id,
+                clienteId,
+                dataPedido,
+                natureza,
+                status,
+                observacao,
+                descontoPercentual,
+                itens,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null);
+    }
+
+    public DadosPagamentoComando dadosPagamento() {
+        return new DadosPagamentoComando(
+                formaPagamento, condicaoPagamento, valorEntrada, dataPagamentoRestante, numeroParcelas);
     }
 }

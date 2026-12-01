@@ -1,6 +1,8 @@
 package com.tassisfernando.chamegoapi.infrastructure.web.pedido;
 
 import com.tassisfernando.chamegoapi.application.pedido.ItemPedidoComando;
+import com.tassisfernando.chamegoapi.domain.pedido.CondicaoPagamento;
+import com.tassisfernando.chamegoapi.domain.pedido.FormaPagamento;
 import com.tassisfernando.chamegoapi.domain.pedido.NaturezaPedido;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMax;
@@ -21,6 +23,11 @@ public record RegistrarPedidoRequisicao(
         @DecimalMin("0.00") @DecimalMax("100.00") BigDecimal descontoPercentual,
         Boolean confirmarVenda,
         LocalDate dataEntrega,
+        FormaPagamento formaPagamento,
+        CondicaoPagamento condicaoPagamento,
+        BigDecimal valorEntrada,
+        LocalDate dataPagamentoRestante,
+        Integer numeroParcelas,
         @NotEmpty @Valid List<ItemRequisicao> itens) {
 
     public boolean confirmarVendaEfetivo() {

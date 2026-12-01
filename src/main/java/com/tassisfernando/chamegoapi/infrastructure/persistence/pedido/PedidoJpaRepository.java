@@ -52,6 +52,7 @@ public interface PedidoJpaRepository extends JpaRepository<PedidoJpaEntity, UUID
             where p.dataEntrega is not null
               and p.dataEntrega between :inicio and :fim
               and p.status <> 'CANCELADO'
+              and p.statusEntrega <> 'ENTREGUE'
             order by p.dataEntrega asc
             """)
     List<PedidoJpaEntity> listarPorDataEntrega(LocalDate inicio, LocalDate fim);

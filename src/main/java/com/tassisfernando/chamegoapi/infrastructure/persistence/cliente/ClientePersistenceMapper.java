@@ -10,6 +10,12 @@ public class ClientePersistenceMapper {
     public ClienteJpaEntity paraJpa(Cliente cliente) {
         ClienteJpaEntity entidade = new ClienteJpaEntity();
         entidade.setId(cliente.id());
+        preencherEntidade(entidade, cliente);
+        return entidade;
+    }
+
+    public void preencherEntidade(ClienteJpaEntity entidade, Cliente cliente) {
+        entidade.setId(cliente.id());
         entidade.setNome(cliente.nome());
         entidade.setTelefone(cliente.telefone());
         entidade.setEmail(cliente.email());
@@ -20,7 +26,6 @@ public class ClientePersistenceMapper {
         entidade.setStatusCupom(cliente.statusCupom().name());
         entidade.setObservacao(cliente.observacao());
         entidade.setAtivo(cliente.ativo());
-        return entidade;
     }
 
     public Cliente paraDominio(ClienteJpaEntity entidade) {

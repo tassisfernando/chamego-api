@@ -4,6 +4,7 @@ import com.tassisfernando.chamegoapi.domain.cliente.Cliente;
 import com.tassisfernando.chamegoapi.domain.cliente.StatusCupom;
 import org.junit.jupiter.api.Test;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
 
@@ -42,5 +43,29 @@ class ClientePersistenceMapperTest {
     @Test
     void deveRetornarNuloQuandoEntidadeJpaForNula() {
         assertNull(mapper.paraDominio(null));
+    }
+
+    @Test
+    void devePreservarCriadoEmAoPreencherEntidadeExistente() {
+        Cliente cliente = Cliente.reconstituir(
+                UUID.randomUUID(),
+                "Ana",
+                null,
+                null,
+                null,
+                null,
+                LocalDate.now(),
+                null,
+                StatusCupom.NAO_DEFINIDO,
+                null,
+                true);
+        ClienteJpaEntity existente = new ClienteJpaEntity();
+        existente.setId(cliente.id());
+        existente.setCriadoEm(Instant.parse("2024-01-15T12:00:00Z"));
+
+        mapper.preencherEntidade(existente, cliente);
+
+        assertEquals(cliente.nome(), existente.getNome());
+        assertEquals(Instant.parse("2024-01-15T12:00:00Z"), existente.getCriadoEm());
     }
 }

@@ -39,6 +39,7 @@ import static org.mockito.Mockito.when;
 class SendDailyOwnerDigestUseCaseTest {
 
     private static final String EMAIL_PROP = "tsfernando72@gmail.com";
+    private static final String FROM_PADRAO = "Chamego <onboarding@resend.dev>";
 
     private final LocalDate hoje = LocalDate.of(2026, 11, 24);
 
@@ -59,7 +60,7 @@ class SendDailyOwnerDigestUseCaseTest {
 
     @BeforeEach
     void setUp() {
-        var digest = new ChamegoDigestNotificacaoProperties(true, false, EMAIL_PROP);
+        var digest = new ChamegoDigestNotificacaoProperties(true, false, EMAIL_PROP, "re_test", FROM_PADRAO);
         useCase = new SendDailyOwnerDigestUseCase(
                 clienteRepository,
                 pedidoRepository,

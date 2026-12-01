@@ -39,6 +39,27 @@ public class PedidoJpaEntity {
     @Column(name = "data_entrega")
     private LocalDate dataEntrega;
 
+    @Column(name = "forma_pagamento", nullable = false)
+    private String formaPagamento = "PIX";
+
+    @Column(name = "condicao_pagamento", nullable = false)
+    private String condicaoPagamento = "A_VISTA";
+
+    @Column(name = "valor_entrada", nullable = false)
+    private java.math.BigDecimal valorEntrada = java.math.BigDecimal.ZERO;
+
+    @Column(name = "data_pagamento_restante")
+    private LocalDate dataPagamentoRestante;
+
+    @Column(name = "numero_parcelas", nullable = false)
+    private int numeroParcelas = 1;
+
+    @Column(name = "status_pagamento", nullable = false)
+    private String statusPagamento = "PENDENTE";
+
+    @Column(name = "status_entrega", nullable = false)
+    private String statusEntrega = "PENDENTE";
+
     @OneToMany(mappedBy = "pedido", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<ItemPedidoJpaEntity> itens = new ArrayList<>();
 
@@ -104,6 +125,62 @@ public class PedidoJpaEntity {
 
     public void setDataEntrega(LocalDate dataEntrega) {
         this.dataEntrega = dataEntrega;
+    }
+
+    public String getFormaPagamento() {
+        return formaPagamento;
+    }
+
+    public void setFormaPagamento(String formaPagamento) {
+        this.formaPagamento = formaPagamento;
+    }
+
+    public String getCondicaoPagamento() {
+        return condicaoPagamento;
+    }
+
+    public void setCondicaoPagamento(String condicaoPagamento) {
+        this.condicaoPagamento = condicaoPagamento;
+    }
+
+    public java.math.BigDecimal getValorEntrada() {
+        return valorEntrada;
+    }
+
+    public void setValorEntrada(java.math.BigDecimal valorEntrada) {
+        this.valorEntrada = valorEntrada;
+    }
+
+    public LocalDate getDataPagamentoRestante() {
+        return dataPagamentoRestante;
+    }
+
+    public void setDataPagamentoRestante(LocalDate dataPagamentoRestante) {
+        this.dataPagamentoRestante = dataPagamentoRestante;
+    }
+
+    public int getNumeroParcelas() {
+        return numeroParcelas;
+    }
+
+    public void setNumeroParcelas(int numeroParcelas) {
+        this.numeroParcelas = numeroParcelas;
+    }
+
+    public String getStatusPagamento() {
+        return statusPagamento;
+    }
+
+    public void setStatusPagamento(String statusPagamento) {
+        this.statusPagamento = statusPagamento;
+    }
+
+    public String getStatusEntrega() {
+        return statusEntrega;
+    }
+
+    public void setStatusEntrega(String statusEntrega) {
+        this.statusEntrega = statusEntrega;
     }
 
     public List<ItemPedidoJpaEntity> getItens() {
