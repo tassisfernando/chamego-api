@@ -28,6 +28,8 @@ public record RegistrarPedidoRequisicao(
         BigDecimal valorEntrada,
         LocalDate dataPagamentoRestante,
         Integer numeroParcelas,
+        Boolean vendaPaga,
+        LocalDate dataPagamento,
         @NotEmpty @Valid List<ItemRequisicao> itens) {
 
     public boolean confirmarVendaEfetivo() {
@@ -38,9 +40,19 @@ public record RegistrarPedidoRequisicao(
             @NotNull UUID produtoId,
             int quantidade,
             BigDecimal precoUnitario,
-            @DecimalMin("0.00") @DecimalMax("100.00") BigDecimal descontoPercentual) {
+            @DecimalMin("0.00") @DecimalMax("100.00") BigDecimal descontoPercentual,
+            List<OpcionalKitRequisicao> opcionaisKit) {
+
         public ItemPedidoComando paraComando() {
-            return new ItemPedidoComando(produtoId, quantidade, precoUnitario, descontoPercentual);
+            List<ItemPedidoComando.SelecaoKitOpcionalComando> opcionais = opcionaisKit == null
+                    ? List.of()
+                    : opcionaisKit.stream()
+                            .map(o -> new ItemPedidoComando.SelecaoKitOpcionalComando(
+                                    o.itemProdutoId(), o.itemInsumoId()))
+                            .toList();
+            return new ItemPedidoComando(produtoId, quantidade, precoUnitario, descontoPercentual, opcionais);
         }
     }
+
+    public record OpcionalKitRequisicao(UUID itemProdutoId, UUID itemInsumoId) {}
 }

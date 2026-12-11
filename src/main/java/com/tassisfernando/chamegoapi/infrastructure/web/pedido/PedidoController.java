@@ -3,6 +3,7 @@ package com.tassisfernando.chamegoapi.infrastructure.web.pedido;
 import com.tassisfernando.chamegoapi.application.pedido.AtualizarPedidoComando;
 import com.tassisfernando.chamegoapi.application.pedido.AtualizarPedidoUseCase;
 import com.tassisfernando.chamegoapi.application.pedido.AtualizarStatusEntregaUseCase;
+import com.tassisfernando.chamegoapi.application.pedido.AtualizarStatusPagamentoUseCase;
 import com.tassisfernando.chamegoapi.application.pedido.ConverterOrcamentoEmVendaUseCase;
 import com.tassisfernando.chamegoapi.application.pedido.ExcluirPedidoUseCase;
 import com.tassisfernando.chamegoapi.application.pedido.ListarEntregasAgendadasUseCase;
@@ -16,6 +17,7 @@ import com.tassisfernando.chamegoapi.domain.pedido.ItemPedido;
 import com.tassisfernando.chamegoapi.domain.pedido.NaturezaPedido;
 import com.tassisfernando.chamegoapi.domain.pedido.Pedido;
 import com.tassisfernando.chamegoapi.domain.pedido.PedidoRepository;
+import com.tassisfernando.chamegoapi.domain.pedido.SelecaoKitOpcional;
 import com.tassisfernando.chamegoapi.domain.pedido.StatusEntrega;
 import com.tassisfernando.chamegoapi.domain.pedido.StatusPagamento;
 import com.tassisfernando.chamegoapi.domain.pedido.StatusPedido;
@@ -57,6 +59,7 @@ public class PedidoController {
     private final PedidoRepository pedidoRepository;
     private final ListarEntregasAgendadasUseCase listarEntregasAgendadasUseCase;
     private final AtualizarStatusEntregaUseCase atualizarStatusEntregaUseCase;
+    private final AtualizarStatusPagamentoUseCase atualizarStatusPagamentoUseCase;
 
     public PedidoController(
             RegistrarPedidoUseCase registrarPedidoUseCase,
@@ -65,7 +68,8 @@ public class PedidoController {
             ExcluirPedidoUseCase excluirPedidoUseCase,
             PedidoRepository pedidoRepository,
             ListarEntregasAgendadasUseCase listarEntregasAgendadasUseCase,
-            AtualizarStatusEntregaUseCase atualizarStatusEntregaUseCase) {
+            AtualizarStatusEntregaUseCase atualizarStatusEntregaUseCase,
+            AtualizarStatusPagamentoUseCase atualizarStatusPagamentoUseCase) {
         this.registrarPedidoUseCase = registrarPedidoUseCase;
         this.atualizarPedidoUseCase = atualizarPedidoUseCase;
         this.converterOrcamentoEmVendaUseCase = converterOrcamentoEmVendaUseCase;
@@ -73,6 +77,7 @@ public class PedidoController {
         this.pedidoRepository = pedidoRepository;
         this.listarEntregasAgendadasUseCase = listarEntregasAgendadasUseCase;
         this.atualizarStatusEntregaUseCase = atualizarStatusEntregaUseCase;
+        this.atualizarStatusPagamentoUseCase = atualizarStatusPagamentoUseCase;
     }
 
     @GetMapping("/entregas/painel")
@@ -115,7 +120,9 @@ public class PedidoController {
                 requisicao.condicaoPagamento(),
                 requisicao.valorEntrada(),
                 requisicao.dataPagamentoRestante(),
-                requisicao.numeroParcelas()));
+                requisicao.numeroParcelas(),
+                requisicao.vendaPaga(),
+                requisicao.dataPagamento()));
         return PedidoResposta.de(pedido);
     }
 
@@ -141,7 +148,9 @@ public class PedidoController {
                 requisicao.condicaoPagamento(),
                 requisicao.valorEntrada(),
                 requisicao.dataPagamentoRestante(),
-                requisicao.numeroParcelas()));
+                requisicao.numeroParcelas(),
+                requisicao.vendaPaga(),
+                requisicao.dataPagamento()));
         return PedidoResposta.de(pedido);
     }
 
@@ -149,6 +158,13 @@ public class PedidoController {
     public PedidoResposta atualizarStatusEntrega(
             @PathVariable UUID id, @Valid @RequestBody AtualizarStatusEntregaRequisicao requisicao) {
         return PedidoResposta.de(atualizarStatusEntregaUseCase.executar(id, requisicao.statusEntrega()));
+    }
+
+    @PatchMapping("/{id}/pagamento")
+    public PedidoResposta atualizarPagamento(
+            @PathVariable UUID id, @Valid @RequestBody AtualizarStatusPagamentoRequisicao requisicao) {
+        return PedidoResposta.de(atualizarStatusPagamentoUseCase.executar(
+                id, requisicao.statusPagamento(), requisicao.dataPagamento()));
     }
 
     @DeleteMapping("/{id}")
@@ -170,10 +186,15 @@ public class PedidoController {
             @DecimalMin("0.00") BigDecimal valorEntrada,
             LocalDate dataPagamentoRestante,
             Integer numeroParcelas,
+            Boolean vendaPaga,
+            LocalDate dataPagamento,
             @NotEmpty @Valid List<RegistrarPedidoRequisicao.ItemRequisicao> itens) {
     }
 
     public record AtualizarStatusEntregaRequisicao(@NotNull StatusEntrega statusEntrega) {}
+
+    public record AtualizarStatusPagamentoRequisicao(
+            @NotNull StatusPagamento statusPagamento, LocalDate dataPagamento) {}
 
     public record PedidoResposta(
             UUID id,
@@ -194,6 +215,8 @@ public class PedidoController {
             LocalDate dataPagamentoRestante,
             int numeroParcelas,
             StatusPagamento statusPagamento,
+            LocalDate dataPagamento,
+            boolean pago,
             StatusEntrega statusEntrega,
             List<ItemResposta> itens) {
 
@@ -217,6 +240,8 @@ public class PedidoController {
                     pedido.dataPagamentoRestante(),
                     pedido.numeroParcelas(),
                     pedido.statusPagamento(),
+                    pedido.dataPagamento(),
+                    pedido.estaPago(),
                     pedido.statusEntrega(),
                     pedido.itens().stream().map(ItemResposta::de).toList());
         }
@@ -228,7 +253,8 @@ public class PedidoController {
             BigDecimal precoUnitario,
             BigDecimal custoUnitario,
             BigDecimal descontoPercentual,
-            BigDecimal totalLiquido) {
+            BigDecimal totalLiquido,
+            List<OpcionalKitResposta> opcionaisKit) {
 
         static ItemResposta de(ItemPedido item) {
             return new ItemResposta(
@@ -237,7 +263,14 @@ public class PedidoController {
                     item.precoUnitario().valor(),
                     item.custoUnitario().valor(),
                     item.descontoPercentual().valor(),
-                    item.receitaBruta().valor());
+                    item.receitaBruta().valor(),
+                    item.opcionaisSelecionados().stream().map(OpcionalKitResposta::de).toList());
+        }
+    }
+
+    public record OpcionalKitResposta(UUID itemProdutoId, UUID itemInsumoId) {
+        static OpcionalKitResposta de(SelecaoKitOpcional selecao) {
+            return new OpcionalKitResposta(selecao.itemProdutoId(), selecao.itemInsumoId());
         }
     }
 }

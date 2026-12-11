@@ -45,6 +45,9 @@ public class ProdutoJpaEntity {
     @OneToMany(mappedBy = "produto", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<ProdutoInsumoJpaEntity> receita = new ArrayList<>();
 
+    @OneToMany(mappedBy = "kit", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<KitItemJpaEntity> kitItens = new ArrayList<>();
+
     public UUID getId() {
         return id;
     }
@@ -119,5 +122,9 @@ public class ProdutoJpaEntity {
 
     public List<ProdutoInsumoJpaEntity> getReceita() {
         return receita;
+    }
+
+    public List<KitItemJpaEntity> getKitItens() {
+        return kitItens;
     }
 }

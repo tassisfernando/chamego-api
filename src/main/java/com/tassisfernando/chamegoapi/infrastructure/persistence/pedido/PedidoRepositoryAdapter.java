@@ -9,6 +9,7 @@ import com.tassisfernando.chamegoapi.domain.pedido.ItemPedido;
 import com.tassisfernando.chamegoapi.domain.pedido.NaturezaPedido;
 import com.tassisfernando.chamegoapi.domain.pedido.Pedido;
 import com.tassisfernando.chamegoapi.domain.pedido.PedidoRepository;
+import com.tassisfernando.chamegoapi.domain.pedido.SelecaoKitOpcional;
 import com.tassisfernando.chamegoapi.domain.pedido.StatusEntrega;
 import com.tassisfernando.chamegoapi.domain.pedido.StatusPagamento;
 import com.tassisfernando.chamegoapi.domain.pedido.StatusPedido;
@@ -104,6 +105,7 @@ public class PedidoRepositoryAdapter implements PedidoRepository {
         entidade.setDataPagamentoRestante(pedido.dataPagamentoRestante());
         entidade.setNumeroParcelas(pedido.numeroParcelas());
         entidade.setStatusPagamento(pedido.statusPagamento().name());
+        entidade.setDataPagamento(pedido.dataPagamento());
         entidade.setStatusEntrega(pedido.statusEntrega().name());
         entidade.getItens().clear();
         for (ItemPedido item : pedido.itens()) {
@@ -115,6 +117,14 @@ public class PedidoRepositoryAdapter implements PedidoRepository {
             linha.setPrecoUnitario(item.precoUnitario().valor());
             linha.setCustoUnitario(item.custoUnitario().valor());
             linha.setDescontoPercentual(item.descontoPercentual().valor());
+            for (SelecaoKitOpcional opcional : item.opcionaisSelecionados()) {
+                ItemPedidoKitOpcionalJpaEntity opc = new ItemPedidoKitOpcionalJpaEntity();
+                opc.setId(UUID.randomUUID());
+                opc.setItemPedido(linha);
+                opc.setItemProdutoId(opcional.itemProdutoId());
+                opc.setItemInsumoId(opcional.itemInsumoId());
+                linha.getOpcionaisKit().add(opc);
+            }
             entidade.getItens().add(linha);
         }
         return entidade;
@@ -127,7 +137,10 @@ public class PedidoRepositoryAdapter implements PedidoRepository {
                         item.getQuantidade(),
                         Dinheiro.de(item.getPrecoUnitario()),
                         Dinheiro.de(item.getCustoUnitario()),
-                        PercentualDesconto.de(item.getDescontoPercentual())))
+                        PercentualDesconto.de(item.getDescontoPercentual()),
+                        item.getOpcionaisKit().stream()
+                                .map(opc -> new SelecaoKitOpcional(opc.getItemProdutoId(), opc.getItemInsumoId()))
+                                .toList()))
                 .toList();
         return Pedido.reconstituir(
                 entidade.getId(),
@@ -144,6 +157,7 @@ public class PedidoRepositoryAdapter implements PedidoRepository {
                 entidade.getDataPagamentoRestante(),
                 entidade.getNumeroParcelas(),
                 StatusPagamento.valueOf(entidade.getStatusPagamento()),
+                entidade.getDataPagamento(),
                 StatusEntrega.valueOf(entidade.getStatusEntrega()),
                 itens);
     }

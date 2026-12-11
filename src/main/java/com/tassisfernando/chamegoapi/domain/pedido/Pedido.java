@@ -26,6 +26,7 @@ public final class Pedido {
     private LocalDate dataPagamentoRestante;
     private int numeroParcelas;
     private StatusPagamento statusPagamento;
+    private LocalDate dataPagamento;
     private StatusEntrega statusEntrega;
     private final List<ItemPedido> itens;
 
@@ -44,6 +45,7 @@ public final class Pedido {
             LocalDate dataPagamentoRestante,
             int numeroParcelas,
             StatusPagamento statusPagamento,
+            LocalDate dataPagamento,
             StatusEntrega statusEntrega,
             List<ItemPedido> itens) {
         if (clienteId == null) {
@@ -63,6 +65,7 @@ public final class Pedido {
         this.dataPagamentoRestante = dataPagamentoRestante;
         this.numeroParcelas = numeroParcelas < 1 ? 1 : numeroParcelas;
         this.statusPagamento = statusPagamento == null ? StatusPagamento.PENDENTE : statusPagamento;
+        this.dataPagamento = dataPagamento;
         this.statusEntrega = statusEntrega == null ? StatusEntrega.PENDENTE : statusEntrega;
         this.itens = new ArrayList<>(itens == null ? List.of() : itens);
     }
@@ -92,6 +95,7 @@ public final class Pedido {
                 null,
                 1,
                 StatusPagamento.PENDENTE,
+                null,
                 StatusEntrega.PENDENTE,
                 List.of());
     }
@@ -135,6 +139,7 @@ public final class Pedido {
                 1,
                 null,
                 null,
+                null,
                 itens);
     }
 
@@ -155,6 +160,44 @@ public final class Pedido {
             StatusPagamento statusPagamento,
             StatusEntrega statusEntrega,
             List<ItemPedido> itens) {
+        return reconstituir(
+                id,
+                clienteId,
+                dataPedido,
+                status,
+                natureza,
+                observacao,
+                descontoPercentual,
+                dataEntrega,
+                formaPagamento,
+                condicaoPagamento,
+                valorEntrada,
+                dataPagamentoRestante,
+                numeroParcelas,
+                statusPagamento,
+                null,
+                statusEntrega,
+                itens);
+    }
+
+    public static Pedido reconstituir(
+            UUID id,
+            UUID clienteId,
+            LocalDate dataPedido,
+            StatusPedido status,
+            NaturezaPedido natureza,
+            String observacao,
+            PercentualDesconto descontoPercentual,
+            LocalDate dataEntrega,
+            FormaPagamento formaPagamento,
+            CondicaoPagamento condicaoPagamento,
+            BigDecimal valorEntrada,
+            LocalDate dataPagamentoRestante,
+            Integer numeroParcelas,
+            StatusPagamento statusPagamento,
+            LocalDate dataPagamento,
+            StatusEntrega statusEntrega,
+            List<ItemPedido> itens) {
         return new Pedido(
                 id,
                 clienteId,
@@ -170,6 +213,7 @@ public final class Pedido {
                 dataPagamentoRestante,
                 numeroParcelas == null ? 1 : numeroParcelas,
                 statusPagamento,
+                dataPagamento,
                 statusEntrega,
                 itens);
     }
@@ -213,6 +257,16 @@ public final class Pedido {
         this.statusPagamento = statusPagamento;
     }
 
+    void registrarDataPagamentoSeAusente(LocalDate data) {
+        if (this.dataPagamento == null) {
+            this.dataPagamento = data == null ? LocalDate.now() : data;
+        }
+    }
+
+    void limparDataPagamento() {
+        this.dataPagamento = null;
+    }
+
     public void marcarComoEntregue() {
         if (status == StatusPedido.CANCELADO) {
             throw new RegraDeNegocioViolada("pedido cancelado não pode ser marcado como entregue");
@@ -222,6 +276,36 @@ public final class Pedido {
 
     public void reverterEntrega() {
         this.statusEntrega = StatusEntrega.PENDENTE;
+    }
+
+    /** Marca a venda como totalmente paga (zera restante e registra a data). */
+    public void marcarComoPago(LocalDate dataPagamento) {
+        if (status == StatusPedido.CANCELADO) {
+            throw new RegraDeNegocioViolada("pedido cancelado não pode ser marcado como pago");
+        }
+        Dinheiro total = valorTotal();
+        this.valorEntrada = total;
+        this.dataPagamentoRestante = null;
+        this.statusPagamento = StatusPagamento.PAGO;
+        this.dataPagamento = dataPagamento == null ? LocalDate.now() : dataPagamento;
+        if (this.condicaoPagamento == CondicaoPagamento.ENTRADA_E_RESTANTE) {
+            this.condicaoPagamento = CondicaoPagamento.A_VISTA;
+            this.numeroParcelas = 1;
+        }
+    }
+
+    /** Reverte para pagamento pendente (sem entrada). */
+    public void marcarComoPendente() {
+        if (status == StatusPedido.CANCELADO) {
+            throw new RegraDeNegocioViolada("pedido cancelado não pode alterar pagamento");
+        }
+        this.valorEntrada = Dinheiro.zero();
+        this.statusPagamento = StatusPagamento.PENDENTE;
+        this.dataPagamento = null;
+    }
+
+    public boolean estaPago() {
+        return statusPagamento == StatusPagamento.PAGO;
     }
 
     public Dinheiro valorRestante() {
@@ -366,6 +450,10 @@ public final class Pedido {
 
     public StatusPagamento statusPagamento() {
         return statusPagamento;
+    }
+
+    public LocalDate dataPagamento() {
+        return dataPagamento;
     }
 
     public StatusEntrega statusEntrega() {

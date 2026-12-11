@@ -45,13 +45,19 @@ public final class PedidoPagamento {
             throw new RegraDeNegocioViolada("parcelado no crédito exige pelo menos 2 parcelas");
         }
 
+        StatusPagamento status = calcularStatus(total, entrada);
         pedido.definirDadosPagamentoInterno(
                 formaEfetiva,
                 condicaoEfetiva,
                 entrada,
                 dataPagamentoRestante,
                 parcelas,
-                calcularStatus(total, entrada));
+                status);
+        if (status == StatusPagamento.PAGO) {
+            pedido.registrarDataPagamentoSeAusente(LocalDate.now());
+        } else {
+            pedido.limparDataPagamento();
+        }
     }
 
     public static Dinheiro valorRestante(Pedido pedido) {

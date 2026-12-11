@@ -60,6 +60,9 @@ public class PedidoJpaEntity {
     @Column(name = "status_entrega", nullable = false)
     private String statusEntrega = "PENDENTE";
 
+    @Column(name = "data_pagamento")
+    private LocalDate dataPagamento;
+
     @OneToMany(mappedBy = "pedido", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<ItemPedidoJpaEntity> itens = new ArrayList<>();
 
@@ -181,6 +184,14 @@ public class PedidoJpaEntity {
 
     public void setStatusEntrega(String statusEntrega) {
         this.statusEntrega = statusEntrega;
+    }
+
+    public LocalDate getDataPagamento() {
+        return dataPagamento;
+    }
+
+    public void setDataPagamento(LocalDate dataPagamento) {
+        this.dataPagamento = dataPagamento;
     }
 
     public List<ItemPedidoJpaEntity> getItens() {

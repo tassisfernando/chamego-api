@@ -22,7 +22,9 @@ public record RegistrarPedidoComando(
         CondicaoPagamento condicaoPagamento,
         BigDecimal valorEntrada,
         LocalDate dataPagamentoRestante,
-        Integer numeroParcelas) {
+        Integer numeroParcelas,
+        Boolean vendaPaga,
+        LocalDate dataPagamento) {
 
     public RegistrarPedidoComando(
             UUID clienteId,
@@ -40,6 +42,8 @@ public record RegistrarPedidoComando(
                 descontoPercentual,
                 confirmarVenda,
                 itens,
+                null,
+                null,
                 null,
                 null,
                 null,
@@ -69,6 +73,40 @@ public record RegistrarPedidoComando(
                 null,
                 null,
                 null,
+                null,
+                null,
+                null,
+                null);
+    }
+
+    public RegistrarPedidoComando(
+            UUID clienteId,
+            LocalDate dataPedido,
+            NaturezaPedido natureza,
+            String observacao,
+            BigDecimal descontoPercentual,
+            boolean confirmarVenda,
+            List<ItemPedidoComando> itens,
+            LocalDate dataEntrega,
+            FormaPagamento formaPagamento,
+            CondicaoPagamento condicaoPagamento,
+            BigDecimal valorEntrada,
+            LocalDate dataPagamentoRestante,
+            Integer numeroParcelas) {
+        this(
+                clienteId,
+                dataPedido,
+                natureza,
+                observacao,
+                descontoPercentual,
+                confirmarVenda,
+                itens,
+                dataEntrega,
+                formaPagamento,
+                condicaoPagamento,
+                valorEntrada,
+                dataPagamentoRestante,
+                numeroParcelas,
                 null,
                 null);
     }

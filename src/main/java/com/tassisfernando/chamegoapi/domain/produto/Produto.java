@@ -19,6 +19,7 @@ public final class Produto {
     private int estoqueAtual;
     private boolean ativo;
     private final List<ItemReceita> receita;
+    private final List<ItemKit> kitItens;
 
     private Produto(
             UUID id,
@@ -30,7 +31,8 @@ public final class Produto {
             Dinheiro custoPadrao,
             int estoqueAtual,
             boolean ativo,
-            List<ItemReceita> receita) {
+            List<ItemReceita> receita,
+            List<ItemKit> kitItens) {
         if (nome == null || nome.isBlank()) {
             throw new RegraDeNegocioViolada("nome do produto é obrigatório");
         }
@@ -47,6 +49,7 @@ public final class Produto {
         this.estoqueAtual = estoqueAtual;
         this.ativo = ativo;
         this.receita = new ArrayList<>(receita == null ? List.of() : receita);
+        this.kitItens = new ArrayList<>(kitItens == null ? List.of() : kitItens);
     }
 
     public static Produto novo(
@@ -65,6 +68,7 @@ public final class Produto {
                 custoPadrao,
                 0,
                 true,
+                List.of(),
                 List.of());
     }
 
@@ -79,13 +83,50 @@ public final class Produto {
             int estoqueAtual,
             boolean ativo,
             List<ItemReceita> receita) {
+        return reconstituir(
+                id, nome, descricao, categoria, pesoGramas, precoVenda, custoPadrao, estoqueAtual, ativo, receita, List.of());
+    }
+
+    public static Produto reconstituir(
+            UUID id,
+            String nome,
+            String descricao,
+            CategoriaProduto categoria,
+            Integer pesoGramas,
+            Dinheiro precoVenda,
+            Dinheiro custoPadrao,
+            int estoqueAtual,
+            boolean ativo,
+            List<ItemReceita> receita,
+            List<ItemKit> kitItens) {
         return new Produto(
-                id, nome, descricao, categoria, pesoGramas, precoVenda, custoPadrao, estoqueAtual, ativo, receita);
+                id,
+                nome,
+                descricao,
+                categoria,
+                pesoGramas,
+                precoVenda,
+                custoPadrao,
+                estoqueAtual,
+                ativo,
+                receita,
+                kitItens);
     }
 
     public void definirReceita(List<ItemReceita> itens) {
         receita.clear();
         receita.addAll(itens);
+    }
+
+    public void definirKitItens(List<ItemKit> itens) {
+        kitItens.clear();
+        if (itens != null) {
+            kitItens.addAll(itens);
+        }
+    }
+
+    public boolean possuiComposicaoKit() {
+        return categoria == CategoriaProduto.KIT && !kitItens.isEmpty();
     }
 
     public void entrarEstoque(int quantidade) {
@@ -175,5 +216,9 @@ public final class Produto {
 
     public List<ItemReceita> receita() {
         return List.copyOf(receita);
+    }
+
+    public List<ItemKit> kitItens() {
+        return List.copyOf(kitItens);
     }
 }

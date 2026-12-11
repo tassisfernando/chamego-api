@@ -116,6 +116,12 @@ public class AtualizarPedidoUseCase {
                     pag.numeroParcelas());
         }
 
+        if (Boolean.TRUE.equals(comando.vendaPaga())) {
+            atualizado.marcarComoPago(comando.dataPagamento());
+        } else if (Boolean.FALSE.equals(comando.vendaPaga())) {
+            atualizado.marcarComoPendente();
+        }
+
         return pedidoRepository.salvar(atualizado);
     }
 
@@ -125,15 +131,7 @@ public class AtualizarPedidoUseCase {
             Produto produto = produtoRepository
                     .buscarPorId(itemComando.produtoId())
                     .orElseThrow(() -> EntidadeNaoEncontrada.de("Produto", itemComando.produtoId()));
-            Dinheiro preco = itemComando.precoUnitario() == null
-                    ? produto.precoVenda()
-                    : Dinheiro.de(itemComando.precoUnitario());
-            novosItens.add(new ItemPedido(
-                    produto.id(),
-                    itemComando.quantidade(),
-                    preco,
-                    produto.custoPadrao(),
-                    PercentualDesconto.de(itemComando.descontoPercentual())));
+            novosItens.add(ItemPedidoFactory.criar(produto, itemComando));
         }
         return novosItens;
     }

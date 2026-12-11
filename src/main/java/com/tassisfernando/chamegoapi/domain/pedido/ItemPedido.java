@@ -5,6 +5,7 @@ import com.tassisfernando.chamegoapi.domain.compartilhado.PercentualDesconto;
 import com.tassisfernando.chamegoapi.domain.compartilhado.RegraDeNegocioViolada;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.UUID;
 
 public record ItemPedido(
@@ -12,10 +13,20 @@ public record ItemPedido(
         int quantidade,
         Dinheiro precoUnitario,
         Dinheiro custoUnitario,
-        PercentualDesconto descontoPercentual) {
+        PercentualDesconto descontoPercentual,
+        List<SelecaoKitOpcional> opcionaisSelecionados) {
 
     public ItemPedido(UUID produtoId, int quantidade, Dinheiro precoUnitario, Dinheiro custoUnitario) {
-        this(produtoId, quantidade, precoUnitario, custoUnitario, PercentualDesconto.zero());
+        this(produtoId, quantidade, precoUnitario, custoUnitario, PercentualDesconto.zero(), List.of());
+    }
+
+    public ItemPedido(
+            UUID produtoId,
+            int quantidade,
+            Dinheiro precoUnitario,
+            Dinheiro custoUnitario,
+            PercentualDesconto descontoPercentual) {
+        this(produtoId, quantidade, precoUnitario, custoUnitario, descontoPercentual, List.of());
     }
 
     public ItemPedido {
@@ -34,6 +45,7 @@ public record ItemPedido(
         if (descontoPercentual == null) {
             descontoPercentual = PercentualDesconto.zero();
         }
+        opcionaisSelecionados = opcionaisSelecionados == null ? List.of() : List.copyOf(opcionaisSelecionados);
     }
 
     public Dinheiro receitaBruta() {

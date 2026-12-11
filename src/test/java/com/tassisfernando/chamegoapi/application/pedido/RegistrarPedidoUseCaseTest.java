@@ -47,11 +47,15 @@ class RegistrarPedidoUseCaseTest {
     @Mock
     private MovimentoEstoqueRepository movimentoEstoqueRepository;
 
+    @Mock
+    private com.tassisfernando.chamegoapi.domain.insumo.InsumoRepository insumoRepository;
+
     private RegistrarPedidoUseCase useCase;
 
     @BeforeEach
     void setUp() {
-        var pedidoEstoqueService = new PedidoEstoqueService(produtoRepository, movimentoEstoqueRepository);
+        var pedidoEstoqueService =
+                new PedidoEstoqueService(produtoRepository, insumoRepository, movimentoEstoqueRepository);
         useCase = new RegistrarPedidoUseCase(
                 pedidoRepository, clienteRepository, produtoRepository, pedidoEstoqueService);
         lenient().when(pedidoRepository.salvar(any(Pedido.class))).thenAnswer(invocation -> invocation.getArgument(0));

@@ -42,6 +42,9 @@ public class AtualizarProdutoUseCase {
         if (comando.receita() != null) {
             produto.definirReceita(comando.receita());
         }
+        if (comando.kitItens() != null) {
+            produto.definirKitItens(comando.kitItens());
+        }
 
         if (comando.estoqueAtual() != null && comando.estoqueAtual() != produto.estoqueAtual()) {
             int anterior = produto.estoqueAtual();

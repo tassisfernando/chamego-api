@@ -6,8 +6,10 @@ import com.tassisfernando.chamegoapi.application.cliente.CadastrarClienteComando
 import com.tassisfernando.chamegoapi.application.cliente.CadastrarClienteUseCase;
 import com.tassisfernando.chamegoapi.application.cliente.DesativarClienteUseCase;
 import com.tassisfernando.chamegoapi.application.cliente.ListarAniversariantesUseCase;
+import com.tassisfernando.chamegoapi.application.cliente.ClienteRankingResumo;
 import com.tassisfernando.chamegoapi.application.cliente.ListarPainelAniversariantesUseCase;
 import com.tassisfernando.chamegoapi.application.cliente.PainelAniversariantes;
+import com.tassisfernando.chamegoapi.application.cliente.RankearClientesUseCase;
 import com.tassisfernando.chamegoapi.domain.cliente.Cliente;
 import com.tassisfernando.chamegoapi.domain.cliente.ClienteRepository;
 import com.tassisfernando.chamegoapi.domain.compartilhado.Pagina;
@@ -16,6 +18,7 @@ import jakarta.validation.Valid;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -27,6 +30,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.LocalDate;
 import java.time.MonthDay;
 import java.util.List;
 import java.util.UUID;
@@ -40,6 +44,7 @@ public class ClienteController {
     private final DesativarClienteUseCase desativarClienteUseCase;
     private final ListarAniversariantesUseCase listarAniversariantesUseCase;
     private final ListarPainelAniversariantesUseCase listarPainelAniversariantesUseCase;
+    private final RankearClientesUseCase rankearClientesUseCase;
     private final ClienteRepository clienteRepository;
     private final ClienteWebMapper mapper;
 
@@ -49,6 +54,7 @@ public class ClienteController {
             DesativarClienteUseCase desativarClienteUseCase,
             ListarAniversariantesUseCase listarAniversariantesUseCase,
             ListarPainelAniversariantesUseCase listarPainelAniversariantesUseCase,
+            RankearClientesUseCase rankearClientesUseCase,
             ClienteRepository clienteRepository,
             ClienteWebMapper mapper) {
         this.cadastrarClienteUseCase = cadastrarClienteUseCase;
@@ -56,6 +62,7 @@ public class ClienteController {
         this.desativarClienteUseCase = desativarClienteUseCase;
         this.listarAniversariantesUseCase = listarAniversariantesUseCase;
         this.listarPainelAniversariantesUseCase = listarPainelAniversariantesUseCase;
+        this.rankearClientesUseCase = rankearClientesUseCase;
         this.clienteRepository = clienteRepository;
         this.mapper = mapper;
     }
@@ -123,5 +130,12 @@ public class ClienteController {
     @GetMapping("/aniversariantes/painel")
     public PainelAniversariantes painelAniversariantes() {
         return listarPainelAniversariantesUseCase.executar();
+    }
+
+    @GetMapping("/ranking")
+    public List<ClienteRankingResumo> ranking(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dataInicio,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dataFim) {
+        return rankearClientesUseCase.executar(dataInicio, dataFim);
     }
 }

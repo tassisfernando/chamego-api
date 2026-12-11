@@ -44,7 +44,12 @@ class ConverterOrcamentoEmVendaUseCaseTest {
     @BeforeEach
     void setUp() {
         useCase = new ConverterOrcamentoEmVendaUseCase(
-                pedidoRepository, new PedidoEstoqueService(produtoRepository, movimentoEstoqueRepository));
+                pedidoRepository,
+                new PedidoEstoqueService(
+                        produtoRepository,
+                        org.mockito.Mockito.mock(
+                                com.tassisfernando.chamegoapi.domain.insumo.InsumoRepository.class),
+                        movimentoEstoqueRepository));
     }
 
     @Test

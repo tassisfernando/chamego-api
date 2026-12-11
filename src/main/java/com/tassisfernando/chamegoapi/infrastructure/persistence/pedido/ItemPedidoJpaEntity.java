@@ -1,14 +1,18 @@
 package com.tassisfernando.chamegoapi.infrastructure.persistence.pedido;
 
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 @Entity
@@ -36,6 +40,9 @@ public class ItemPedidoJpaEntity {
 
     @Column(name = "desconto_percentual", nullable = false)
     private BigDecimal descontoPercentual = BigDecimal.ZERO;
+
+    @OneToMany(mappedBy = "itemPedido", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<ItemPedidoKitOpcionalJpaEntity> opcionaisKit = new ArrayList<>();
 
     public UUID getId() {
         return id;
@@ -91,5 +98,9 @@ public class ItemPedidoJpaEntity {
 
     public void setDescontoPercentual(BigDecimal descontoPercentual) {
         this.descontoPercentual = descontoPercentual;
+    }
+
+    public List<ItemPedidoKitOpcionalJpaEntity> getOpcionaisKit() {
+        return opcionaisKit;
     }
 }

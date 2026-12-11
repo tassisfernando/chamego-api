@@ -24,7 +24,9 @@ public record AtualizarPedidoComando(
         CondicaoPagamento condicaoPagamento,
         BigDecimal valorEntrada,
         LocalDate dataPagamentoRestante,
-        Integer numeroParcelas) {
+        Integer numeroParcelas,
+        Boolean vendaPaga,
+        LocalDate dataPagamento) {
 
     public AtualizarPedidoComando(
             UUID id,
@@ -48,6 +50,42 @@ public record AtualizarPedidoComando(
                 null,
                 null,
                 null,
+                null,
+                null,
+                null,
+                null);
+    }
+
+    public AtualizarPedidoComando(
+            UUID id,
+            UUID clienteId,
+            LocalDate dataPedido,
+            NaturezaPedido natureza,
+            StatusPedido status,
+            String observacao,
+            BigDecimal descontoPercentual,
+            List<ItemPedidoComando> itens,
+            LocalDate dataEntrega,
+            FormaPagamento formaPagamento,
+            CondicaoPagamento condicaoPagamento,
+            BigDecimal valorEntrada,
+            LocalDate dataPagamentoRestante,
+            Integer numeroParcelas) {
+        this(
+                id,
+                clienteId,
+                dataPedido,
+                natureza,
+                status,
+                observacao,
+                descontoPercentual,
+                itens,
+                dataEntrega,
+                formaPagamento,
+                condicaoPagamento,
+                valorEntrada,
+                dataPagamentoRestante,
+                numeroParcelas,
                 null,
                 null);
     }

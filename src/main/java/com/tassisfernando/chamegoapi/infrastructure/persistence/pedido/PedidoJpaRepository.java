@@ -12,7 +12,13 @@ import java.util.UUID;
 
 public interface PedidoJpaRepository extends JpaRepository<PedidoJpaEntity, UUID> {
 
-    @Query("select distinct p from PedidoJpaEntity p left join fetch p.itens where p.id = :id")
+    @Query(
+            """
+            select distinct p from PedidoJpaEntity p
+            left join fetch p.itens i
+            left join fetch i.opcionaisKit
+            where p.id = :id
+            """)
     Optional<PedidoJpaEntity> buscarComItens(UUID id);
 
     @Query(

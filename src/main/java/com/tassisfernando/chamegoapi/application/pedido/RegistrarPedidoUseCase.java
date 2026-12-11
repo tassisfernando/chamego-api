@@ -1,10 +1,8 @@
 package com.tassisfernando.chamegoapi.application.pedido;
 
 import com.tassisfernando.chamegoapi.domain.cliente.ClienteRepository;
-import com.tassisfernando.chamegoapi.domain.compartilhado.Dinheiro;
 import com.tassisfernando.chamegoapi.domain.compartilhado.EntidadeNaoEncontrada;
 import com.tassisfernando.chamegoapi.domain.compartilhado.PercentualDesconto;
-import com.tassisfernando.chamegoapi.domain.pedido.ItemPedido;
 import com.tassisfernando.chamegoapi.domain.pedido.Pedido;
 import com.tassisfernando.chamegoapi.domain.pedido.PedidoRepository;
 import com.tassisfernando.chamegoapi.domain.produto.Produto;
@@ -50,16 +48,7 @@ public class RegistrarPedidoUseCase {
                     .buscarPorId(itemComando.produtoId())
                     .orElseThrow(() -> EntidadeNaoEncontrada.de("Produto", itemComando.produtoId()));
 
-            Dinheiro preco = itemComando.precoUnitario() == null
-                    ? produto.precoVenda()
-                    : Dinheiro.de(itemComando.precoUnitario());
-
-            pedido.adicionarItem(new ItemPedido(
-                    produto.id(),
-                    itemComando.quantidade(),
-                    preco,
-                    produto.custoPadrao(),
-                    PercentualDesconto.de(itemComando.descontoPercentual())));
+            pedido.adicionarItem(ItemPedidoFactory.criar(produto, itemComando));
         }
 
         if (comando.confirmarVenda()) {
@@ -75,6 +64,12 @@ public class RegistrarPedidoUseCase {
                 comando.valorEntrada(),
                 comando.dataPagamentoRestante(),
                 comando.numeroParcelas());
+
+        if (Boolean.TRUE.equals(comando.vendaPaga())) {
+            pedido.marcarComoPago(comando.dataPagamento());
+        } else if (Boolean.FALSE.equals(comando.vendaPaga())) {
+            pedido.marcarComoPendente();
+        }
 
         return pedidoRepository.salvar(pedido);
     }

@@ -4,6 +4,7 @@ import com.tassisfernando.chamegoapi.domain.compartilhado.Dinheiro;
 import com.tassisfernando.chamegoapi.domain.compartilhado.Quantidade;
 import com.tassisfernando.chamegoapi.domain.compartilhado.UnidadeMedida;
 import com.tassisfernando.chamegoapi.domain.produto.CategoriaProduto;
+import com.tassisfernando.chamegoapi.domain.produto.ItemKit;
 import com.tassisfernando.chamegoapi.domain.produto.ItemReceita;
 import com.tassisfernando.chamegoapi.domain.compartilhado.Pagina;
 import com.tassisfernando.chamegoapi.domain.produto.Produto;
@@ -112,6 +113,7 @@ public class ProdutoRepositoryAdapter implements ProdutoRepository {
         entidade.setEstoqueAtual(produto.estoqueAtual());
         entidade.setAtivo(produto.ativo());
         sincronizarReceita(entidade, produto.receita());
+        sincronizarKitItens(entidade, produto.kitItens());
         return entidade;
     }
 
@@ -142,12 +144,34 @@ public class ProdutoRepositoryAdapter implements ProdutoRepository {
         entidade.getReceita().removeIf(l -> !insumosDesejados.contains(l.getInsumoId()));
     }
 
+    private static void sincronizarKitItens(ProdutoJpaEntity entidade, List<ItemKit> kitDominio) {
+        entidade.getKitItens().clear();
+        for (ItemKit item : kitDominio) {
+            KitItemJpaEntity linha = new KitItemJpaEntity();
+            linha.setId(item.id() == null ? UUID.randomUUID() : item.id());
+            linha.setKit(entidade);
+            linha.setItemProdutoId(item.itemProdutoId());
+            linha.setItemInsumoId(item.itemInsumoId());
+            linha.setQuantidade(item.quantidade());
+            linha.setObrigatorio(item.obrigatorio());
+            entidade.getKitItens().add(linha);
+        }
+    }
+
     private Produto paraDominio(ProdutoJpaEntity entidade) {
         List<ItemReceita> receita = entidade.getReceita().stream()
                 .map(item -> new ItemReceita(
                         item.getInsumoId(),
                         Quantidade.de(
                                 item.getQuantidade(), UnidadeMedida.valueOf(item.getUnidadeMedida()))))
+                .toList();
+        List<ItemKit> kitItens = entidade.getKitItens().stream()
+                .map(item -> new ItemKit(
+                        item.getId(),
+                        item.getItemProdutoId(),
+                        item.getItemInsumoId(),
+                        item.getQuantidade(),
+                        item.isObrigatorio()))
                 .toList();
         return Produto.reconstituir(
                 entidade.getId(),
@@ -159,6 +183,7 @@ public class ProdutoRepositoryAdapter implements ProdutoRepository {
                 Dinheiro.de(entidade.getCustoPadrao()),
                 entidade.getEstoqueAtual(),
                 entidade.isAtivo(),
-                receita);
+                receita,
+                kitItens);
     }
 }
