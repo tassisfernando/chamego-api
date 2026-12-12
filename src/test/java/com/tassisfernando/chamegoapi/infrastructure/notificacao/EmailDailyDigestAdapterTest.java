@@ -19,20 +19,20 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class EmailDailyDigestAdapterTest {
 
-    private static final String EMAIL_PROP = "tsfernando72@gmail.com";
+    private static final String EMAIL_PROP = "maressa@chamego.test";
     private static final String FROM = "Chamego <onboarding@resend.dev>";
     private static final ObjectMapper JSON = new ObjectMapper();
 
     @Test
     void registraNoLogQuandoApiKeyVazia() {
-        var digest = new ChamegoDigestNotificacaoProperties(true, false, EMAIL_PROP, "", FROM);
+        var digest = new ChamegoDigestNotificacaoProperties(true, "Maressa", EMAIL_PROP, "", FROM);
         var adapter = new EmailDailyDigestAdapter(digest, RestClient.builder().build());
 
         assertFalse(adapter.enviarResumo(EMAIL_PROP, "Assunto", "Corpo", "<p>HTML</p>"));
     }
 
     @Test
-    void enviaPayloadResendComHeadersEHtmll() throws Exception {
+    void enviaPayloadResendComHeadersEHtml() throws Exception {
         AtomicReference<String> authorization = new AtomicReference<>();
         AtomicReference<String> contentType = new AtomicReference<>();
         AtomicReference<String> corpo = new AtomicReference<>();
@@ -46,10 +46,10 @@ class EmailDailyDigestAdapterTest {
             exchange.close();
         });
         try {
-            var digest = new ChamegoDigestNotificacaoProperties(true, false, EMAIL_PROP, "re_test_key", FROM);
+            var digest = new ChamegoDigestNotificacaoProperties(true, "Maressa", EMAIL_PROP, "re_test_key", FROM);
             var client = RestClient.builder().baseUrl(baseUrl(servidor)).build();
             var adapter = new EmailDailyDigestAdapter(digest, client);
-            String html = "<p><a href=\"https://wa.me/5531988887777\">WhatsApp</a></p>";
+            String html = "<p>Resumo com tel: 31988887777</p>";
 
             assertTrue(adapter.enviarResumo(EMAIL_PROP, "Resumo Diário Chamego", "Corpo", html));
 
@@ -59,7 +59,7 @@ class EmailDailyDigestAdapterTest {
             assertEquals(FROM, json.get("from").asText());
             assertEquals(EMAIL_PROP, json.get("to").get(0).asText());
             assertEquals("Resumo Diário Chamego", json.get("subject").asText());
-            assertTrue(json.get("html").asText().contains("https://wa.me/5531988887777"));
+            assertTrue(json.get("html").asText().contains("tel: 31988887777"));
         } finally {
             servidor.stop(0);
         }
@@ -74,7 +74,7 @@ class EmailDailyDigestAdapterTest {
             exchange.close();
         });
         try {
-            var digest = new ChamegoDigestNotificacaoProperties(true, false, EMAIL_PROP, "re_invalid", FROM);
+            var digest = new ChamegoDigestNotificacaoProperties(true, "Maressa", EMAIL_PROP, "re_invalid", FROM);
             var client = RestClient.builder().baseUrl(baseUrl(servidor)).build();
             var adapter = new EmailDailyDigestAdapter(digest, client);
 

@@ -4,22 +4,35 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
 public interface PedidoJpaRepository extends JpaRepository<PedidoJpaEntity, UUID> {
 
+    /**
+     * Carrega apenas a bag {@code itens}. {@code opcionaisKit} entra via {@code @BatchSize}
+     * na mesma transação — Hibernate não permite JOIN FETCH de duas bags ao mesmo tempo.
+     */
     @Query(
             """
             select distinct p from PedidoJpaEntity p
-            left join fetch p.itens i
-            left join fetch i.opcionaisKit
+            left join fetch p.itens
             where p.id = :id
             """)
-    Optional<PedidoJpaEntity> buscarComItens(UUID id);
+    Optional<PedidoJpaEntity> buscarComItens(@Param("id") UUID id);
+
+    @Query(
+            """
+            select distinct p from PedidoJpaEntity p
+            left join fetch p.itens
+            where p.id in :ids
+            """)
+    List<PedidoJpaEntity> buscarComItensPorIds(@Param("ids") Collection<UUID> ids);
 
     @Query(
             """

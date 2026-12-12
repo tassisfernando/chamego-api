@@ -46,19 +46,10 @@ chamego:
   operacao:
     data-inicio: 2025-12-01
   notificacao:
-    habilitada: ${NOTIFICACOES_HABILITADAS:false}
-    canal: ${NOTIFICATION_CHANNEL:LOG}
-    owner-email: ${OWNER_NOTIFICATION_EMAIL:}
-    owner-whatsapp: ${OWNER_WHATSAPP_NUMBER:+5531989319621}
-    owner-name: ${OWNER_NAME:Maressa}
-    whatsapp-api-url: ${WHATSAPP_API_URL:}
-    whatsapp-api-token: ${WHATSAPP_API_TOKEN:}
-    whatsapp-instance: ${WHATSAPP_INSTANCE:}
-    whatsapp-provider: ${WHATSAPP_PROVIDER:EVOLUTION}
     digest:
-      email-enabled: ${DIGEST_EMAIL_ENABLED:true}
-      whatsapp-enabled: ${DIGEST_WHATSAPP_ENABLED:false}
-      owner-email: ${OWNER_NOTIFICATION_EMAIL:tsfernando72@gmail.com}
+      enabled: ${DIGEST_EMAIL_ENABLED:false}
+      owner-name: ${OWNER_NAME:Maressa}
+      owner-email: ${OWNER_NOTIFICATION_EMAIL:}
       resend-api-key: ${RESEND_API_KEY:}
       resend-from-email: ${RESEND_FROM_EMAIL:Chamego <onboarding@resend.dev>}
 

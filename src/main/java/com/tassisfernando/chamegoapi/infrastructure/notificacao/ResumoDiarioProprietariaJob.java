@@ -1,6 +1,7 @@
 package com.tassisfernando.chamegoapi.infrastructure.notificacao;
 
 import com.tassisfernando.chamegoapi.application.notificacao.SendDailyOwnerDigestUseCase;
+import com.tassisfernando.chamegoapi.infrastructure.config.ChamegoDigestNotificacaoProperties;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Lazy;
@@ -14,28 +15,35 @@ public class ResumoDiarioProprietariaJob {
     private static final Logger LOG = LoggerFactory.getLogger(ResumoDiarioProprietariaJob.class);
 
     private final SendDailyOwnerDigestUseCase sendDailyOwnerDigestUseCase;
+    private final ChamegoDigestNotificacaoProperties digestProperties;
 
-    public ResumoDiarioProprietariaJob(SendDailyOwnerDigestUseCase sendDailyOwnerDigestUseCase) {
+    public ResumoDiarioProprietariaJob(
+            SendDailyOwnerDigestUseCase sendDailyOwnerDigestUseCase,
+            ChamegoDigestNotificacaoProperties digestProperties) {
         this.sendDailyOwnerDigestUseCase = sendDailyOwnerDigestUseCase;
+        this.digestProperties = digestProperties;
     }
 
     @Scheduled(cron = "0 0 7 * * *", zone = "America/Sao_Paulo")
     public void enviarResumoDasSete() {
+        if (!digestProperties.emailHabilitado()) {
+            LOG.debug("Resumo das 7h ignorado: DIGEST_EMAIL_ENABLED=false.");
+            return;
+        }
         try {
             var resultado = sendDailyOwnerDigestUseCase.executar();
             if (!resultado.notificacaoEnviada()) {
                 LOG.info(
-                        "Resumo das 7h omitido em {}: sem aniversário nem entrega.",
+                        "Resumo das 7h omitido em {}: sem aniversários (hoje/próximos/recentes) nem entregas.",
                         resultado.data());
                 return;
             }
             LOG.info(
-                    "Resumo das 7h preparado ({} aniversariante(s), {} entrega(s), canal={}, email={}, whatsapp={}).",
+                    "Resumo das 7h preparado ({} aniversariante(s), {} entrega(s), canal={}, emailEntregue={}).",
                     resultado.aniversariantes(),
                     resultado.entregas(),
                     resultado.canal(),
-                    resultado.entreguePorEmail(),
-                    resultado.entreguePorWhatsapp());
+                    resultado.entreguePorEmail());
         } catch (RuntimeException ex) {
             LOG.error("Falha no resumo diário das 7h: {}", ex.getMessage(), ex);
         }

@@ -4,5 +4,5 @@ public interface DestinoResumoDiarioPort {
 
     String nomeProprietaria();
 
-    String whatsappProprietaria();
+    String emailProprietaria();
 }

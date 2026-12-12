@@ -13,7 +13,9 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -43,21 +45,32 @@ public class ProdutoRepositoryAdapter implements ProdutoRepository {
     }
 
     @Override
+    @Transactional
     public Produto salvar(Produto produto) {
-        return paraDominio(jpaRepository.save(paraJpa(produto)));
+        ProdutoJpaEntity salva = jpaRepository.save(paraJpa(produto));
+        inicializarColecoes(List.of(salva));
+        return paraDominio(salva);
     }
 
     @Override
+    @Transactional(readOnly = true)
     public Optional<Produto> buscarPorId(UUID id) {
-        return jpaRepository.buscarComReceita(id).map(this::paraDominio);
+        return jpaRepository.buscarComReceita(id).map(entidade -> {
+            inicializarColecoes(List.of(entidade));
+            return paraDominio(entidade);
+        });
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<Produto> listarAtivos() {
-        return jpaRepository.listarAtivosComReceita().stream().map(this::paraDominio).toList();
+        List<ProdutoJpaEntity> entidades = jpaRepository.listarAtivosComReceita();
+        inicializarColecoes(entidades);
+        return entidades.stream().map(this::paraDominio).toList();
     }
 
     @Override
+    @Transactional(readOnly = true)
     public Pagina<Produto> listarAtivos(int pagina, int tamanho) {
         Page<ProdutoJpaEntity> page =
                 jpaRepository.findByAtivoTrue(PageRequest.of(pagina, tamanho, Sort.by("nome").ascending()));
@@ -65,6 +78,7 @@ public class ProdutoRepositoryAdapter implements ProdutoRepository {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public Pagina<Produto> buscarAtivos(String busca, int pagina, int tamanho) {
         String termo = busca == null ? "" : busca.trim();
         if (termo.isBlank()) {
@@ -76,28 +90,41 @@ public class ProdutoRepositoryAdapter implements ProdutoRepository {
     }
 
     private Pagina<Produto> mapearPaginaComReceita(Page<ProdutoJpaEntity> page) {
-        List<Produto> conteudo = page.getContent().stream()
+        List<ProdutoJpaEntity> entidades = page.getContent().stream()
                 .map(entidade -> jpaRepository.buscarComReceita(entidade.getId()).orElse(entidade))
-                .map(this::paraDominio)
                 .toList();
+        inicializarColecoes(entidades);
+        List<Produto> conteudo = entidades.stream().map(this::paraDominio).toList();
         return Pagina.de(conteudo, page.getNumber(), page.getSize(), page.getTotalElements());
     }
 
     @Override
+    @Transactional
     public List<Produto> salvarTodos(List<Produto> produtos) {
-        return jpaRepository.saveAll(produtos.stream().map(this::paraJpa).toList()).stream()
-                .map(this::paraDominio)
-                .toList();
+        List<ProdutoJpaEntity> salvos =
+                jpaRepository.saveAll(produtos.stream().map(this::paraJpa).toList());
+        inicializarColecoes(salvos);
+        return salvos.stream().map(this::paraDominio).toList();
     }
 
     @Override
+    @Transactional
     public void excluir(UUID id) {
         jpaRepository.deleteById(id);
     }
 
     @Override
+    @Transactional(readOnly = true)
     public boolean possuiReferencias(UUID id) {
         return itemPedidoJpaRepository.existsByProdutoId(id) || loteProducaoJpaRepository.existsByProdutoId(id);
+    }
+
+    /** Carrega {@code kitItens} em batch (sem JOIN FETCH junto com {@code receita}). */
+    private static void inicializarColecoes(Collection<ProdutoJpaEntity> produtos) {
+        for (ProdutoJpaEntity produto : produtos) {
+            produto.getReceita().size();
+            produto.getKitItens().size();
+        }
     }
 
     private ProdutoJpaEntity paraJpa(Produto produto) {

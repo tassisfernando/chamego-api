@@ -5,6 +5,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 @RestController
@@ -20,15 +21,14 @@ public class ResumoDiarioController {
     @PostMapping("/trigger")
     public Map<String, Object> disparar() {
         var resultado = sendDailyOwnerDigestUseCase.executar();
-        return Map.of(
-                "dataReferencia", resultado.data().toString(),
-                "aniversariantes", resultado.aniversariantes(),
-                "entregas", resultado.entregas(),
-                "notificacaoEnviada", resultado.notificacaoEnviada(),
-                "entreguePorEmail", resultado.entreguePorEmail(),
-                "entreguePorWhatsapp", resultado.entreguePorWhatsapp(),
-                "entreguePelaApi", resultado.entreguePelaApi(),
-                "canal", resultado.canal(),
-                "emailDestino", resultado.emailDestino());
+        Map<String, Object> corpo = new LinkedHashMap<>();
+        corpo.put("dataReferencia", resultado.data().toString());
+        corpo.put("aniversariantes", resultado.aniversariantes());
+        corpo.put("entregas", resultado.entregas());
+        corpo.put("notificacaoEnviada", resultado.notificacaoEnviada());
+        corpo.put("entreguePorEmail", resultado.entreguePorEmail());
+        corpo.put("canal", resultado.canal());
+        corpo.put("emailDestino", resultado.emailDestino());
+        return corpo;
     }
 }

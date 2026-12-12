@@ -4,15 +4,18 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties(prefix = "chamego.notificacao.digest")
 public record ChamegoDigestNotificacaoProperties(
-        boolean emailEnabled,
-        boolean whatsappEnabled,
+        boolean enabled,
+        String ownerName,
         String ownerEmail,
         String resendApiKey,
         String resendFromEmail) {
 
     public ChamegoDigestNotificacaoProperties {
-        if (ownerEmail == null || ownerEmail.isBlank()) {
-            ownerEmail = "tsfernando72@gmail.com";
+        if (ownerName == null || ownerName.isBlank()) {
+            ownerName = "Maressa";
+        }
+        if (ownerEmail == null) {
+            ownerEmail = "";
         }
         if (resendApiKey == null) {
             resendApiKey = "";
@@ -20,6 +23,14 @@ public record ChamegoDigestNotificacaoProperties(
         if (resendFromEmail == null || resendFromEmail.isBlank()) {
             resendFromEmail = "Chamego <onboarding@resend.dev>";
         }
+    }
+
+    public boolean emailHabilitado() {
+        return enabled;
+    }
+
+    public String nomeProprietaria() {
+        return ownerName.trim();
     }
 
     public String emailProprietaria() {

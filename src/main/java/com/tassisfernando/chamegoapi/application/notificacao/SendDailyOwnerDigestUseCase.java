@@ -1,52 +1,37 @@
 package com.tassisfernando.chamegoapi.application.notificacao;
 
-import com.tassisfernando.chamegoapi.domain.cliente.Cliente;
-import com.tassisfernando.chamegoapi.domain.cliente.ClienteRepository;
-import com.tassisfernando.chamegoapi.domain.pedido.AgendaEntregas;
-import com.tassisfernando.chamegoapi.domain.pedido.ItemPedido;
-import com.tassisfernando.chamegoapi.domain.pedido.Pedido;
-import com.tassisfernando.chamegoapi.domain.pedido.PedidoRepository;
-import com.tassisfernando.chamegoapi.domain.pedido.StatusPedido;
-import com.tassisfernando.chamegoapi.domain.produto.ProdutoRepository;
+import com.tassisfernando.chamegoapi.application.cliente.AniversarianteResumo;
+import com.tassisfernando.chamegoapi.application.cliente.ListarPainelAniversariantesUseCase;
+import com.tassisfernando.chamegoapi.application.pedido.EntregaAgendadaResumo;
+import com.tassisfernando.chamegoapi.application.pedido.ListarEntregasAgendadasUseCase;
 import com.tassisfernando.chamegoapi.infrastructure.config.ChamegoDigestNotificacaoProperties;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
-import java.time.MonthDay;
 import java.time.ZoneId;
-import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
-import java.util.UUID;
 
 @Service
 public class SendDailyOwnerDigestUseCase {
 
     public static final ZoneId FUSO_OPERACAO = ZoneId.of("America/Sao_Paulo");
 
-    private final ClienteRepository clienteRepository;
-    private final PedidoRepository pedidoRepository;
-    private final ProdutoRepository produtoRepository;
+    private final ListarPainelAniversariantesUseCase listarPainelAniversariantesUseCase;
+    private final ListarEntregasAgendadasUseCase listarEntregasAgendadasUseCase;
     private final EmailNotificationPort emailNotificationPort;
-    private final WhatsAppNotificationPort whatsAppNotificationPort;
     private final DestinoResumoDiarioPort destinoResumoDiarioPort;
     private final ChamegoDigestNotificacaoProperties digestProperties;
 
     public SendDailyOwnerDigestUseCase(
-            ClienteRepository clienteRepository,
-            PedidoRepository pedidoRepository,
-            ProdutoRepository produtoRepository,
+            ListarPainelAniversariantesUseCase listarPainelAniversariantesUseCase,
+            ListarEntregasAgendadasUseCase listarEntregasAgendadasUseCase,
             EmailNotificationPort emailNotificationPort,
-            WhatsAppNotificationPort whatsAppNotificationPort,
             DestinoResumoDiarioPort destinoResumoDiarioPort,
             ChamegoDigestNotificacaoProperties digestProperties) {
-        this.clienteRepository = clienteRepository;
-        this.pedidoRepository = pedidoRepository;
-        this.produtoRepository = produtoRepository;
+        this.listarPainelAniversariantesUseCase = listarPainelAniversariantesUseCase;
+        this.listarEntregasAgendadasUseCase = listarEntregasAgendadasUseCase;
         this.emailNotificationPort = emailNotificationPort;
-        this.whatsAppNotificationPort = whatsAppNotificationPort;
         this.destinoResumoDiarioPort = destinoResumoDiarioPort;
         this.digestProperties = digestProperties;
     }
@@ -58,105 +43,85 @@ public class SendDailyOwnerDigestUseCase {
 
     @Transactional(readOnly = true)
     public Resultado executar(LocalDate referencia) {
-        List<Cliente> aniversariantes = clienteRepository
-                .buscarAniversariantesDoDia(MonthDay.from(referencia))
-                .stream()
-                .filter(Cliente::ativo)
+        var painelAniversarios = listarPainelAniversariantesUseCase.executar(referencia);
+        var painelEntregas = listarEntregasAgendadasUseCase.executar(
+                referencia, ListarEntregasAgendadasUseCase.HORIZONTE_PADRAO_DIAS);
+
+        List<MensagemResumoDiarioProprietaria.AniversarianteLinha> hoje = painelAniversarios.proximos().stream()
+                .filter(a -> a.hoje() || a.diasAteAniversario() == 0)
+                .map(SendDailyOwnerDigestUseCase::linhaAniversario)
                 .toList();
-        List<Pedido> entregas = pedidoRepository.listarPorDataEntrega(referencia, referencia).stream()
-                .filter(p -> p.status() != StatusPedido.CANCELADO)
-                .filter(AgendaEntregas::contaNaAgenda)
+        List<MensagemResumoDiarioProprietaria.AniversarianteLinha> proximos = painelAniversarios.proximos().stream()
+                .filter(a -> a.diasAteAniversario() > 0)
+                .map(SendDailyOwnerDigestUseCase::linhaAniversario)
+                .toList();
+        List<MensagemResumoDiarioProprietaria.AniversarianteLinha> recentes = painelAniversarios.ultimos().stream()
+                .map(SendDailyOwnerDigestUseCase::linhaAniversario)
+                .toList();
+        List<MensagemResumoDiarioProprietaria.EntregaLinha> entregasHoje = painelEntregas.hoje().stream()
+                .map(SendDailyOwnerDigestUseCase::linhaEntrega)
+                .toList();
+        List<MensagemResumoDiarioProprietaria.EntregaLinha> entregasProximas = painelEntregas.proximas().stream()
+                .map(SendDailyOwnerDigestUseCase::linhaEntrega)
                 .toList();
 
-        var linhasAniversario = aniversariantes.stream()
-                .map(cliente -> new MensagemResumoDiarioProprietaria.AniversarianteLinha(
-                        cliente.nome(), cliente.telefone()))
-                .toList();
-        var linhasEntrega = resumirEntregas(entregas);
-        String proprietaria = destinoResumoDiarioPort.nomeProprietaria();
-        var texto = MensagemResumoDiarioProprietaria.montar(proprietaria, referencia, linhasAniversario, linhasEntrega);
+        var conteudo = new MensagemResumoDiarioProprietaria.Conteudo(
+                hoje, proximos, recentes, entregasHoje, entregasProximas);
+        String emailDestino = destinoResumoDiarioPort.emailProprietaria();
+        var texto = MensagemResumoDiarioProprietaria.montar(
+                destinoResumoDiarioPort.nomeProprietaria(), referencia, conteudo);
         if (texto.isEmpty()) {
             return new Resultado(
                     referencia,
-                    linhasAniversario.size(),
-                    linhasEntrega.size(),
-                    false,
+                    conteudo.totalAniversariantes(),
+                    conteudo.totalEntregas(),
                     false,
                     false,
                     "NENHUM",
-                    digestProperties.emailProprietaria());
+                    emailDestino);
         }
+
+        if (!digestProperties.emailHabilitado()) {
+            return new Resultado(
+                    referencia,
+                    conteudo.totalAniversariantes(),
+                    conteudo.totalEntregas(),
+                    true,
+                    false,
+                    "DESATIVADO",
+                    emailDestino);
+        }
+
         String assunto = MensagemResumoDiarioProprietaria.assunto(referencia);
         String html = MensagemResumoDiarioProprietaria.montarHtml(
-                        proprietaria, referencia, linhasAniversario, linhasEntrega)
+                        destinoResumoDiarioPort.nomeProprietaria(), referencia, conteudo)
                 .orElse(texto.get());
-
-        boolean entregueEmail = false;
-        boolean entregueWhatsapp = false;
-
-        if (digestProperties.emailEnabled()) {
-            entregueEmail = emailNotificationPort.enviarResumo(
-                    digestProperties.emailProprietaria(), assunto, texto.get(), html);
-        }
-        if (digestProperties.whatsappEnabled()) {
-            entregueWhatsapp = whatsAppNotificationPort.enviarTexto(
-                    destinoResumoDiarioPort.whatsappProprietaria(), texto.get());
-        }
-
-        String canal = resolverCanal(entregueEmail, entregueWhatsapp);
+        boolean entregueEmail = emailNotificationPort.enviarResumo(emailDestino, assunto, texto.get(), html);
 
         return new Resultado(
                 referencia,
-                linhasAniversario.size(),
-                linhasEntrega.size(),
+                conteudo.totalAniversariantes(),
+                conteudo.totalEntregas(),
                 true,
                 entregueEmail,
-                entregueWhatsapp,
-                canal,
-                digestProperties.emailProprietaria());
+                "EMAIL",
+                emailDestino);
     }
 
-    private String resolverCanal(boolean entregueEmail, boolean entregueWhatsapp) {
-        if (entregueEmail) {
-            return "EMAIL";
-        }
-        if (entregueWhatsapp) {
-            return "WHATSAPP";
-        }
-        if (digestProperties.emailEnabled()) {
-            return "EMAIL";
-        }
-        if (digestProperties.whatsappEnabled()) {
-            return "WHATSAPP";
-        }
-        return "LOG";
+    private static MensagemResumoDiarioProprietaria.AniversarianteLinha linhaAniversario(AniversarianteResumo item) {
+        return new MensagemResumoDiarioProprietaria.AniversarianteLinha(
+                item.nome(), item.telefone(), item.diasAteAniversario());
     }
 
-    private List<MensagemResumoDiarioProprietaria.EntregaLinha> resumirEntregas(List<Pedido> entregas) {
-        Map<UUID, String> nomes = new HashMap<>();
-        List<MensagemResumoDiarioProprietaria.EntregaLinha> linhas = new ArrayList<>();
-        for (Pedido pedido : entregas) {
-            Cliente cliente = clienteRepository.buscarPorId(pedido.clienteId()).orElse(null);
-            linhas.add(new MensagemResumoDiarioProprietaria.EntregaLinha(
-                    pedido.id(),
-                    cliente == null ? "Cliente" : cliente.nome(),
-                    cliente == null ? null : cliente.telefone(),
-                    resumoItens(pedido, nomes),
-                    pedido.valorTotal().valor()));
-        }
-        return linhas;
-    }
-
-    private String resumoItens(Pedido pedido, Map<UUID, String> nomes) {
-        List<String> partes = new ArrayList<>();
-        for (ItemPedido item : pedido.itens()) {
-            String nome = nomes.computeIfAbsent(item.produtoId(), id -> produtoRepository
-                    .buscarPorId(id)
-                    .map(produto -> produto.nome())
-                    .orElse("Produto"));
-            partes.add(item.quantidade() + "× " + nome);
-        }
-        return partes.isEmpty() ? "itens" : String.join(", ", partes);
+    private static MensagemResumoDiarioProprietaria.EntregaLinha linhaEntrega(EntregaAgendadaResumo item) {
+        return new MensagemResumoDiarioProprietaria.EntregaLinha(
+                item.id(),
+                item.clienteNome(),
+                item.clienteTelefone(),
+                item.dataEntrega(),
+                item.resumoItens(),
+                item.valorTotal(),
+                item.diasAteEntrega());
     }
 
     public record Resultado(
@@ -165,13 +130,6 @@ public class SendDailyOwnerDigestUseCase {
             int entregas,
             boolean notificacaoEnviada,
             boolean entreguePorEmail,
-            boolean entreguePorWhatsapp,
             String canal,
-            String emailDestino) {
-
-        /** Compatibilidade com respostas antigas focadas em WhatsApp. */
-        public boolean entreguePelaApi() {
-            return entreguePorWhatsapp;
-        }
-    }
+            String emailDestino) {}
 }

@@ -1,8 +1,8 @@
 package com.tassisfernando.chamegoapi.infrastructure.persistence.pedido;
 
 import com.tassisfernando.chamegoapi.domain.compartilhado.Dinheiro;
-import com.tassisfernando.chamegoapi.domain.compartilhado.PercentualDesconto;
 import com.tassisfernando.chamegoapi.domain.compartilhado.Pagina;
+import com.tassisfernando.chamegoapi.domain.compartilhado.PercentualDesconto;
 import com.tassisfernando.chamegoapi.domain.pedido.CondicaoPagamento;
 import com.tassisfernando.chamegoapi.domain.pedido.FormaPagamento;
 import com.tassisfernando.chamegoapi.domain.pedido.ItemPedido;
@@ -17,11 +17,17 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Repository
 public class PedidoRepositoryAdapter implements PedidoRepository {
@@ -33,32 +39,40 @@ public class PedidoRepositoryAdapter implements PedidoRepository {
     }
 
     @Override
+    @Transactional
     public Pedido salvar(Pedido pedido) {
-        return paraDominio(jpaRepository.save(paraJpa(pedido)));
+        PedidoJpaEntity salva = jpaRepository.save(paraJpa(pedido));
+        inicializarColecoes(List.of(salva));
+        return paraDominio(salva);
     }
 
     @Override
+    @Transactional(readOnly = true)
     public Optional<Pedido> buscarPorId(UUID id) {
-        return jpaRepository.buscarComItens(id).map(this::paraDominio);
+        return jpaRepository.buscarComItens(id).map(entidade -> {
+            inicializarColecoes(List.of(entidade));
+            return paraDominio(entidade);
+        });
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<Pedido> listarPorPeriodo(LocalDate inicio, LocalDate fim) {
-        return jpaRepository.listarPorPeriodo(inicio, fim).stream().map(this::paraDominio).toList();
+        List<PedidoJpaEntity> entidades = jpaRepository.listarPorPeriodo(inicio, fim);
+        inicializarColecoes(entidades);
+        return entidades.stream().map(this::paraDominio).toList();
     }
 
     @Override
+    @Transactional(readOnly = true)
     public Pagina<Pedido> listarPorPeriodo(LocalDate inicio, LocalDate fim, int pagina, int tamanho) {
         Page<PedidoJpaEntity> page = jpaRepository.listarPorPeriodo(
                 inicio, fim, PageRequest.of(pagina, tamanho, Sort.by("dataPedido").descending()));
-        List<Pedido> conteudo = page.getContent().stream()
-                .map(entidade -> jpaRepository.buscarComItens(entidade.getId()).orElse(entidade))
-                .map(this::paraDominio)
-                .toList();
-        return Pagina.de(conteudo, page.getNumber(), page.getSize(), page.getTotalElements());
+        return mapearPagina(page);
     }
 
     @Override
+    @Transactional(readOnly = true)
     public Pagina<Pedido> listarPorPeriodo(
             LocalDate inicio, LocalDate fim, StatusPedido status, int pagina, int tamanho) {
         String statusFiltro = status == null ? null : status.name();
@@ -67,26 +81,59 @@ public class PedidoRepositoryAdapter implements PedidoRepository {
                 fim,
                 statusFiltro,
                 PageRequest.of(pagina, tamanho, Sort.by("dataPedido").descending()));
-        List<Pedido> conteudo = page.getContent().stream()
-                .map(entidade -> jpaRepository.buscarComItens(entidade.getId()).orElse(entidade))
-                .map(this::paraDominio)
-                .toList();
+        return mapearPagina(page);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Pedido> listarPorCliente(UUID clienteId) {
+        List<PedidoJpaEntity> entidades = jpaRepository.findByClienteId(clienteId);
+        List<UUID> ids = entidades.stream().map(PedidoJpaEntity::getId).toList();
+        return mapearNaOrdem(ids, jpaRepository.buscarComItensPorIds(ids));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Pedido> listarPorDataEntrega(LocalDate inicio, LocalDate fim) {
+        List<PedidoJpaEntity> entidades = jpaRepository.listarPorDataEntrega(inicio, fim);
+        inicializarColecoes(entidades);
+        return entidades.stream().map(this::paraDominio).toList();
+    }
+
+    @Override
+    @Transactional
+    public void excluir(UUID id) {
+        jpaRepository.deleteById(id);
+    }
+
+    private Pagina<Pedido> mapearPagina(Page<PedidoJpaEntity> page) {
+        List<UUID> ids = page.getContent().stream().map(PedidoJpaEntity::getId).toList();
+        List<Pedido> conteudo = mapearNaOrdem(ids, jpaRepository.buscarComItensPorIds(ids));
         return Pagina.de(conteudo, page.getNumber(), page.getSize(), page.getTotalElements());
     }
 
-    @Override
-    public List<Pedido> listarPorCliente(UUID clienteId) {
-        return jpaRepository.findByClienteId(clienteId).stream().map(this::paraDominio).toList();
+    private List<Pedido> mapearNaOrdem(List<UUID> idsNaOrdem, Collection<PedidoJpaEntity> carregados) {
+        if (idsNaOrdem.isEmpty()) {
+            return List.of();
+        }
+        Map<UUID, PedidoJpaEntity> porId = carregados.stream()
+                .collect(Collectors.toMap(
+                        PedidoJpaEntity::getId, Function.identity(), (a, b) -> a, LinkedHashMap::new));
+        inicializarColecoes(porId.values());
+        return idsNaOrdem.stream()
+                .map(porId::get)
+                .filter(entidade -> entidade != null)
+                .map(this::paraDominio)
+                .toList();
     }
 
-    @Override
-    public List<Pedido> listarPorDataEntrega(LocalDate inicio, LocalDate fim) {
-        return jpaRepository.listarPorDataEntrega(inicio, fim).stream().map(this::paraDominio).toList();
-    }
-
-    @Override
-    public void excluir(UUID id) {
-        jpaRepository.deleteById(id);
+    /** Dispara o batch load de {@code opcionaisKit} com a sessão ainda aberta. */
+    private static void inicializarColecoes(Collection<PedidoJpaEntity> pedidos) {
+        for (PedidoJpaEntity pedido : pedidos) {
+            for (ItemPedidoJpaEntity item : pedido.getItens()) {
+                item.getOpcionaisKit().size();
+            }
+        }
     }
 
     private PedidoJpaEntity paraJpa(Pedido pedido) {

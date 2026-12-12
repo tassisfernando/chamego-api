@@ -9,6 +9,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.BatchSize;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -42,6 +43,7 @@ public class ItemPedidoJpaEntity {
     private BigDecimal descontoPercentual = BigDecimal.ZERO;
 
     @OneToMany(mappedBy = "itemPedido", cascade = CascadeType.ALL, orphanRemoval = true)
+    @BatchSize(size = 50)
     private List<ItemPedidoKitOpcionalJpaEntity> opcionaisKit = new ArrayList<>();
 
     public UUID getId() {

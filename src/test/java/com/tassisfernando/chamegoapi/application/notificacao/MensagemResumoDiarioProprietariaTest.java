@@ -16,73 +16,81 @@ class MensagemResumoDiarioProprietariaTest {
     private final LocalDate hoje = LocalDate.of(2026, 11, 24);
 
     @Test
-    void incluiAsDuasSecoesQuandoHaAniversarioEEntrega() {
-        Optional<String> mensagem = MensagemResumoDiarioProprietaria.montar(
-                "Maressa",
-                hoje,
-                List.of(new MensagemResumoDiarioProprietaria.AniversarianteLinha("Helena", "31988887777")),
-                List.of(entrega()));
+    void incluiSecoesDeHojeProximosERecentes() {
+        var conteudo = new MensagemResumoDiarioProprietaria.Conteudo(
+                List.of(new MensagemResumoDiarioProprietaria.AniversarianteLinha("Helena", "31988887777", 0)),
+                List.of(new MensagemResumoDiarioProprietaria.AniversarianteLinha("Bia", "31977776666", 3)),
+                List.of(new MensagemResumoDiarioProprietaria.AniversarianteLinha("Ana", null, -2)),
+                List.of(entrega(hoje, 0)),
+                List.of(entrega(hoje.plusDays(2), 2)));
+
+        Optional<String> mensagem = MensagemResumoDiarioProprietaria.montar("Maressa", hoje, conteudo);
 
         assertTrue(mensagem.isPresent());
         String texto = mensagem.get();
-        assertTrue(texto.startsWith("Bom dia, Maressa! 🕯️✨ Aqui está o resumo da Chamego para hoje (24/11):"));
-        assertTrue(texto.contains("🎂 *Aniversariantes de Hoje:*"));
-        assertTrue(texto.contains("• Helena - WhatsApp: https://wa.me/5531988887777"));
-        assertTrue(texto.contains("📦 *Entregas Agendadas para Hoje:*"));
+        assertTrue(texto.startsWith("Bom dia, Maressa! Aqui está o resumo da Chamego para 24/11:"));
+        assertTrue(texto.contains("Aniversariantes de hoje:"));
+        assertTrue(texto.contains("• Helena — tel: 31988887777 (hoje)"));
+        assertTrue(texto.contains("Próximos aniversários (até 30 dias):"));
+        assertTrue(texto.contains("• Bia — tel: 31977776666 (em 3 dias)"));
+        assertTrue(texto.contains("Aniversários recentes (últimos 15 dias):"));
+        assertTrue(texto.contains("• Ana (há 2 dias)"));
+        assertTrue(texto.contains("Pedidos / entregas de hoje:"));
+        assertTrue(texto.contains("Próximas entregas (até 7 dias):"));
         assertTrue(texto.contains("2× Lavanda"));
-        assertTrue(texto.contains("https://wa.me/5531999990000"));
+        assertFalse(texto.toLowerCase().contains("whatsapp"));
+        assertFalse(texto.contains("wa.me"));
     }
 
     @Test
-    void omiteEntregasQuandoSoHaAniversario() {
-        String texto = MensagemResumoDiarioProprietaria.montar(
-                        "Maressa",
-                        hoje,
-                        List.of(new MensagemResumoDiarioProprietaria.AniversarianteLinha("Helena", null)),
-                        List.of())
-                .orElseThrow();
+    void omiteSecoesVazias() {
+        var conteudo = new MensagemResumoDiarioProprietaria.Conteudo(
+                List.of(new MensagemResumoDiarioProprietaria.AniversarianteLinha("Helena", null, 0)),
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of());
 
-        assertTrue(texto.contains("*Aniversariantes de Hoje:*"));
-        assertFalse(texto.contains("Entregas Agendadas"));
-        assertFalse(texto.contains("WhatsApp:"));
+        String texto = MensagemResumoDiarioProprietaria.montar("Maressa", hoje, conteudo).orElseThrow();
+
+        assertTrue(texto.contains("Aniversariantes de hoje:"));
+        assertFalse(texto.contains("Próximos aniversários"));
+        assertFalse(texto.contains("Pedidos / entregas"));
     }
 
     @Test
-    void omiteAniversariosQuandoSoHaEntrega() {
-        String texto = MensagemResumoDiarioProprietaria.montar("Maressa", hoje, List.of(), List.of(entrega()))
-                .orElseThrow();
+    void htmlNaoIncluiLinksDeWhatsApp() {
+        var conteudo = new MensagemResumoDiarioProprietaria.Conteudo(
+                List.of(new MensagemResumoDiarioProprietaria.AniversarianteLinha("Helena", "31988887777", 0)),
+                List.of(),
+                List.of(),
+                List.of(entrega(hoje, 0)),
+                List.of());
 
-        assertTrue(texto.contains("*Entregas Agendadas para Hoje:*"));
-        assertFalse(texto.contains("Aniversariantes"));
-    }
+        String html = MensagemResumoDiarioProprietaria.montarHtml("Maressa", hoje, conteudo).orElseThrow();
 
-    @Test
-    void htmlIncluiLinksWaMeClicaveis() {
-        String html = MensagemResumoDiarioProprietaria.montarHtml(
-                        "Maressa",
-                        hoje,
-                        List.of(new MensagemResumoDiarioProprietaria.AniversarianteLinha("Helena", "31988887777")),
-                        List.of(entrega()))
-                .orElseThrow();
-
-        assertTrue(html.contains("<a href=\"https://wa.me/5531988887777\""));
-        assertTrue(html.contains("<a href=\"https://wa.me/5531999990000\""));
-        assertTrue(html.contains("Aniversariantes de Hoje"));
-        assertTrue(html.contains("Entregas Agendadas para Hoje"));
+        assertTrue(html.contains("Aniversariantes de hoje"));
+        assertTrue(html.contains("tel: 31988887777"));
+        assertFalse(html.contains("wa.me"));
+        assertFalse(html.toLowerCase().contains("whatsapp"));
     }
 
     @Test
     void naoMontaMensagemVazia() {
-        assertTrue(MensagemResumoDiarioProprietaria.montar("Maressa", hoje, List.of(), List.of()).isEmpty());
-        assertTrue(MensagemResumoDiarioProprietaria.montar("Maressa", hoje, null, null).isEmpty());
+        var vazio = new MensagemResumoDiarioProprietaria.Conteudo(
+                List.of(), List.of(), List.of(), List.of(), List.of());
+        assertTrue(MensagemResumoDiarioProprietaria.montar("Maressa", hoje, vazio).isEmpty());
+        assertTrue(MensagemResumoDiarioProprietaria.montar("Maressa", hoje, null).isEmpty());
     }
 
-    private static MensagemResumoDiarioProprietaria.EntregaLinha entrega() {
+    private static MensagemResumoDiarioProprietaria.EntregaLinha entrega(LocalDate data, int dias) {
         return new MensagemResumoDiarioProprietaria.EntregaLinha(
                 UUID.fromString("11111111-1111-1111-1111-111111111111"),
                 "Lia",
                 "31999990000",
+                data,
                 "2× Lavanda",
-                new BigDecimal("65.80"));
+                new BigDecimal("65.80"),
+                dias);
     }
 }
