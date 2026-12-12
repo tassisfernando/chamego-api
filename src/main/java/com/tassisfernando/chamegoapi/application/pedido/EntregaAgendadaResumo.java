@@ -1,6 +1,7 @@
 package com.tassisfernando.chamegoapi.application.pedido;
 
 import com.tassisfernando.chamegoapi.domain.pedido.StatusEntrega;
+import com.tassisfernando.chamegoapi.domain.pedido.StatusPagamento;
 import com.tassisfernando.chamegoapi.domain.pedido.StatusPedido;
 
 import java.math.BigDecimal;
@@ -17,5 +18,6 @@ public record EntregaAgendadaResumo(
         String resumoItens,
         BigDecimal valorTotal,
         StatusEntrega statusEntrega,
+        StatusPagamento statusPagamento,
         boolean hoje,
         int diasAteEntrega) {}

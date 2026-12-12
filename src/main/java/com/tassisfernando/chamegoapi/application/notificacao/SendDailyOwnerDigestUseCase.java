@@ -121,7 +121,8 @@ public class SendDailyOwnerDigestUseCase {
                 item.dataEntrega(),
                 item.resumoItens(),
                 item.valorTotal(),
-                item.diasAteEntrega());
+                item.diasAteEntrega(),
+                item.statusPagamento());
     }
 
     public record Resultado(

@@ -7,6 +7,7 @@ import com.tassisfernando.chamegoapi.application.pedido.EntregaAgendadaResumo;
 import com.tassisfernando.chamegoapi.application.pedido.ListarEntregasAgendadasUseCase;
 import com.tassisfernando.chamegoapi.application.pedido.PainelEntregas;
 import com.tassisfernando.chamegoapi.domain.pedido.StatusEntrega;
+import com.tassisfernando.chamegoapi.domain.pedido.StatusPagamento;
 import com.tassisfernando.chamegoapi.domain.pedido.StatusPedido;
 import com.tassisfernando.chamegoapi.infrastructure.config.ChamegoDigestNotificacaoProperties;
 import org.junit.jupiter.api.BeforeEach;
@@ -94,8 +95,9 @@ class SendDailyOwnerDigestUseCaseTest {
         assertTrue(html.getValue().contains("Helena"));
         assertTrue(html.getValue().contains("Bia"));
         assertTrue(html.getValue().contains("Ana"));
-        assertTrue(html.getValue().contains("Próximas entregas"));
-        assertFalse(html.getValue().toLowerCase().contains("whatsapp"));
+        assertTrue(html.getValue().contains("Próximas Entregas"));
+        assertTrue(html.getValue().contains("https://wa.me/"));
+        assertTrue(html.getValue().contains("Chamar no WhatsApp"));
     }
 
     @Test
@@ -158,6 +160,7 @@ class SendDailyOwnerDigestUseCaseTest {
                 "2× Lavanda",
                 new BigDecimal("65.80"),
                 StatusEntrega.PENDENTE,
+                StatusPagamento.PENDENTE,
                 dias == 0,
                 dias);
     }
