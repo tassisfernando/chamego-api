@@ -48,15 +48,56 @@ Perfil Spring em produção: `SPRING_PROFILES_ACTIVE=prod` (ver `application-pro
 | `OWNER_NOTIFICATION_EMAIL` | sim* | Destino (e-mail da Maressa) |
 | `RESEND_FROM_EMAIL` | não | Remetente. Sem domínio próprio: `Chamego <onboarding@resend.dev>` (sandbox; só entrega para o e-mail da conta Resend) |
 | `OWNER_NAME` | não | Nome no corpo do e-mail (default `Maressa`) |
+| `CRON_SECRET` | sim** | Segredo compartilhado com o [cron-job.org](https://cron-job.org); header `X-Cron-Secret` no `POST` do digest |
 
-\*Necessárias para entrega real. Sem key/destino, o conteúdo fica só no log da API.
+\*Necessárias para entrega real. Sem key/destino, o conteúdo fica só no log da API.  
+\*\*Obrigatório em produção no Render Free Tier (ver abaixo). Mapeia para `chamego.notificacao.digest.cron-secret`.
 
-### Job das 7h
+### E-mail diário às 7h (Render Free Tier + cron-job.org)
 
-- Cron: `0 0 7 * * *`, zone `America/Sao_Paulo`
-- Conteúdo: aniversariantes de **hoje**, **próximos (30 dias)** e **recentes (15 dias)**; entregas de **hoje** e **próximas (7 dias)**
-- HTML artesanal (layout table + CSS inline), telefone formatado, ID curto do pedido, botão WhatsApp (`wa.me`), badge de pagamento
-- Teste manual: `POST /api/notifications/daily-digest/trigger` (botão **Testar e-mail diário** no painel)
+No plano gratuito do Render a API **dorme** após inatividade (~30–50 s de cold start). Um `@Scheduled` interno pode não rodar no horário, e um `POST` síncrono estoura o timeout de 30 s do cron externo.
+
+**Arquitetura recomendada em produção:**
+
+1. Defina `CRON_SECRET` no Render (valor longo e aleatório).
+2. Configure um job HTTP no **cron-job.org** — **sem** cabeçalho `Authorization: Bearer` (o cron usa apenas `X-Cron-Secret`; o JWT de 24h do painel não se aplica).
+3. A API valida `X-Cron-Secret`, responde **`202 Accepted`** na hora e processa o digest + Resend **em segundo plano** (`@Async`).
+4. Com `CRON_SECRET` definido, o job interno das 7h **não** dispara (evita e-mail duplicado quando a instância estiver ligada).
+
+```mermaid
+sequenceDiagram
+    participant Cron as cron-job.org
+    participant Render as API Render
+    participant Resend as Resend
+    Cron->>Render: POST /api/notifications/daily-digest/trigger<br/>Header X-Cron-Secret
+    Render-->>Cron: 202 Accepted (rápido)
+    Render->>Render: Digest assíncrono
+    Render->>Resend: HTTPS enviar e-mail
+```
+
+#### Configurar o job no cron-job.org
+
+| Campo | Valor |
+|--------|--------|
+| URL | `https://<sua-api>.onrender.com/api/notifications/daily-digest/trigger` |
+| Método | `POST` |
+| Agendamento | **07:00**, fuso **America/Sao_Paulo** (diário) |
+| Timeout | 30 s (padrão do cron-job.org) |
+| Cabeçalho customizado | `X-Cron-Secret: <mesmo valor de CRON_SECRET no Render>` |
+| `Authorization` | **Não configurar** — a rota do digest ignora JWT quando o secret está correto |
+
+Não envie `?sync=true` no cron externo (modo assíncrono / `202`).
+
+#### Conteúdo do digest
+
+- Aniversariantes de **hoje**, **próximos (30 dias)** e **recentes (15 dias)**
+- Entregas de **hoje** e **próximas (7 dias)**
+- HTML artesanal (tabelas + CSS inline), telefone formatado, ID curto do pedido, botão WhatsApp (`wa.me`), badge de pagamento
+
+#### Teste manual no painel
+
+- `POST /api/notifications/daily-digest/trigger?sync=true` com **JWT** (botão **Testar e-mail diário** no dashboard)
+- Resposta **`200 OK`** com `entreguePorEmail` no JSON
 
 ## Funcionalidades principais da API
 
@@ -104,3 +145,34 @@ Inclui unitários e IT de listagem paginada de pedidos com Kit (`PedidoListagemC
 ## Health
 
 - `GET /actuator/health` (probes habilitados para o Render)
+- Em produção o check de **DB está desligado** (`management.health.db.enabled=false`) para o Render marcar o serviço live sem esperar round-trip no Supabase
+- No Render, use health check path `/actuator/health` (ou `/actuator/health/liveness`) e timeout generoso no primeiro deploy após cold start
+
+## Cold start (Render Free Tier)
+
+O `Dockerfile` e o perfil `prod` são otimizados para **512 MB RAM / ~0.1 vCPU**:
+
+| Otimização | Efeito |
+|------------|--------|
+| Fat JAR **extraído** (`jarmode=tools extract`) | Evita descompactar nested JARs a cada boot |
+| **AppCDS** (`application.jsa`) gerado no build com o mesmo layout do runtime | Mapeia classes pré-linkadas; CDS do fat JAR + JarLauncher layered era ignorado |
+| `-XX:TieredStopAtLevel=1`, `-XX:+UseSerialGC`, `-XX:CICompilerCount=1` | Menos CPU no JIT/GC durante a subida |
+| `-Xms192m -Xmx384m` | Evita resize do heap; cabe no cgroup de 512 MB |
+| `-Dspring.jmx.enabled=false` + `banner-mode=off` | Menos MBeans/I/O no boot |
+| `spring.main.lazy-initialization=true` | Instantia só o mínimo até a porta abrir (`@Scheduled` / `@Async` ficam `@Lazy(false)`) |
+| Hibernate `allow_jdbc_metadata_access=false` + dialeto explícito | Remove `DatabaseMetaData` remoto Render→Supabase |
+| Hikari `minimum-idle=1`, `maximum-pool-size=5`, `initialization-fail-timeout=5000` | Uma conexão inicial, pool pequeno |
+| Flyway `validate-on-migrate=false`, `clean-disabled=true` | Menos round-trips no histórico de schema |
+| Warmup async após `ApplicationReadyEvent` | Primeira API call não paga todo o lazy-init do JPA |
+
+**Spring AOT (`spring.aot.enabled`) não está ativo de propósito:** `process-aot` no build usaria o perfil `local` (H2, Flyway off) e poderia omitir beans do prod (Flyway/Postgres). AppCDS + lazy-init cobrem o ganho seguro sem esse risco.
+
+### Variáveis úteis no Render
+
+| Variável | Notas |
+|----------|--------|
+| `SPRING_PROFILES_ACTIVE` | `prod` |
+| `JAVA_OPTS` | Já definida no `Dockerfile`; só sobrescreva se souber o impacto no CDS/`-Xmx` |
+| `JAVA_TOOL_OPTIONS` | Evite duplicar flags do `JAVA_OPTS` (pode conflitar com AppCDS) |
+
+Após o deploy, confira nos logs: `Started ChamegoApiApplication in … seconds` e, se o CDS carregou, ausência de avisos `Shared archive file … invalid` / `CDS disabled`.

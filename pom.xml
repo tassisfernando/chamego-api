@@ -95,6 +95,16 @@
             <artifactId>spring-boot-starter-data-jpa-test</artifactId>
             <scope>test</scope>
         </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-webmvc-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.security</groupId>
+            <artifactId>spring-security-test</artifactId>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 
     <build>
@@ -103,10 +113,14 @@
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
                 <configuration>
+                    <!-- layers no fat JAR ajuda cache local; o Dockerfile de prod extrai
+                         sem layers para AppCDS bater com jar application.jar -->
                     <layers>
                         <enabled>true</enabled>
                     </layers>
                 </configuration>
+                <!-- process-aot / spring.aot.enabled propositalmente ausentes:
+                     AOT com perfil local (H2, Flyway off) divergiria do prod. -->
             </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>

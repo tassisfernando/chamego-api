@@ -66,7 +66,12 @@ class SendDailyOwnerDigestUseCaseTest {
                 emailNotificationPort,
                 destinoResumoDiarioPort,
                 new ChamegoDigestNotificacaoProperties(
-                        habilitado, "Maressa", EMAIL_PROP, "re_test", "Chamego <onboarding@resend.dev>"));
+                        habilitado,
+                        "Maressa",
+                        EMAIL_PROP,
+                        "re_test",
+                        "Chamego <onboarding@resend.dev>",
+                        ""));
     }
 
     @Test

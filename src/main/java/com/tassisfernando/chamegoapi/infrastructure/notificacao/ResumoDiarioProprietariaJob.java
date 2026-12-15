@@ -26,6 +26,10 @@ public class ResumoDiarioProprietariaJob {
 
     @Scheduled(cron = "0 0 7 * * *", zone = "America/Sao_Paulo")
     public void enviarResumoDasSete() {
+        if (digestProperties.usaCronExterno()) {
+            LOG.debug("Resumo interno das 7h ignorado: CRON_SECRET configurado (disparo via cron-job.org).");
+            return;
+        }
         if (!digestProperties.emailHabilitado()) {
             LOG.debug("Resumo das 7h ignorado: DIGEST_EMAIL_ENABLED=false.");
             return;

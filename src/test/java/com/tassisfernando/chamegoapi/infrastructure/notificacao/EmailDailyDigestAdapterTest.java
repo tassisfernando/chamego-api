@@ -25,7 +25,7 @@ class EmailDailyDigestAdapterTest {
 
     @Test
     void registraNoLogQuandoApiKeyVazia() {
-        var digest = new ChamegoDigestNotificacaoProperties(true, "Maressa", EMAIL_PROP, "", FROM);
+        var digest = new ChamegoDigestNotificacaoProperties(true, "Maressa", EMAIL_PROP, "", FROM, "");
         var adapter = new EmailDailyDigestAdapter(digest, RestClient.builder().build());
 
         assertFalse(adapter.enviarResumo(EMAIL_PROP, "Assunto", "Corpo", "<p>HTML</p>"));
@@ -46,7 +46,8 @@ class EmailDailyDigestAdapterTest {
             exchange.close();
         });
         try {
-            var digest = new ChamegoDigestNotificacaoProperties(true, "Maressa", EMAIL_PROP, "re_test_key", FROM);
+            var digest =
+                    new ChamegoDigestNotificacaoProperties(true, "Maressa", EMAIL_PROP, "re_test_key", FROM, "");
             var client = RestClient.builder().baseUrl(baseUrl(servidor)).build();
             var adapter = new EmailDailyDigestAdapter(digest, client);
             String html = "<p>Resumo com tel: 31988887777</p>";
@@ -74,7 +75,8 @@ class EmailDailyDigestAdapterTest {
             exchange.close();
         });
         try {
-            var digest = new ChamegoDigestNotificacaoProperties(true, "Maressa", EMAIL_PROP, "re_invalid", FROM);
+            var digest =
+                    new ChamegoDigestNotificacaoProperties(true, "Maressa", EMAIL_PROP, "re_invalid", FROM, "");
             var client = RestClient.builder().baseUrl(baseUrl(servidor)).build();
             var adapter = new EmailDailyDigestAdapter(digest, client);
 

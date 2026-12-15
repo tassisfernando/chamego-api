@@ -8,7 +8,8 @@ public record ChamegoDigestNotificacaoProperties(
         String ownerName,
         String ownerEmail,
         String resendApiKey,
-        String resendFromEmail) {
+        String resendFromEmail,
+        String cronSecret) {
 
     public ChamegoDigestNotificacaoProperties {
         if (ownerName == null || ownerName.isBlank()) {
@@ -23,6 +24,15 @@ public record ChamegoDigestNotificacaoProperties(
         if (resendFromEmail == null || resendFromEmail.isBlank()) {
             resendFromEmail = "Chamego <onboarding@resend.dev>";
         }
+        if (cronSecret == null) {
+            cronSecret = "";
+        } else {
+            cronSecret = cronSecret.trim();
+        }
+    }
+
+    public boolean usaCronExterno() {
+        return !cronSecret.isBlank();
     }
 
     public boolean emailHabilitado() {

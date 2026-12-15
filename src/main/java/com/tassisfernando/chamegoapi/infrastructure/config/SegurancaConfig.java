@@ -1,5 +1,7 @@
 package com.tassisfernando.chamegoapi.infrastructure.config;
 
+import com.tassisfernando.chamegoapi.infrastructure.security.DigestCronSecretSupport;
+import com.tassisfernando.chamegoapi.infrastructure.security.DigestTriggerAuthFilter;
 import com.tassisfernando.chamegoapi.infrastructure.security.JwtAuthenticationFilter;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -22,7 +24,10 @@ public class SegurancaConfig {
     }
 
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http, JwtAuthenticationFilter jwtFilter)
+    SecurityFilterChain securityFilterChain(
+            HttpSecurity http,
+            JwtAuthenticationFilter jwtFilter,
+            DigestTriggerAuthFilter digestTriggerAuthFilter)
             throws Exception {
         return http.csrf(AbstractHttpConfigurer::disable)
                 .cors(Customizer.withDefaults())
@@ -34,8 +39,11 @@ public class SegurancaConfig {
                         .requestMatchers("/h2-console", "/h2-console/**").permitAll()
                         .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
                         .requestMatchers("/error").permitAll()
+                        .requestMatchers(HttpMethod.POST, DigestCronSecretSupport.TRIGGER_POST_PATHS)
+                        .permitAll()
                         .anyRequest().authenticated())
                 .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class)
+                .addFilterAfter(digestTriggerAuthFilter, JwtAuthenticationFilter.class)
                 .build();
     }
 }
