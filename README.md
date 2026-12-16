@@ -57,36 +57,42 @@ Perfil Spring em produção: `SPRING_PROFILES_ACTIVE=prod` (ver `application-pro
 
 No plano gratuito do Render a API **dorme** após inatividade (~30–50 s de cold start). Um `@Scheduled` interno pode não rodar no horário, e um `POST` síncrono estoura o timeout de 30 s do cron externo.
 
-**Arquitetura recomendada em produção:**
+**Arquitetura recomendada em produção (dois jobs no cron-job.org):**
 
 1. Defina `CRON_SECRET` no Render (valor longo e aleatório).
-2. Configure um job HTTP no **cron-job.org** — **sem** cabeçalho `Authorization: Bearer` (o cron usa apenas `X-Cron-Secret`; o JWT de 24h do painel não se aplica).
-3. A API valida `X-Cron-Secret`, responde **`202 Accepted`** na hora e processa o digest + Resend **em segundo plano** (`@Async`).
-4. Com `CRON_SECRET` definido, o job interno das 7h **não** dispara (evita e-mail duplicado quando a instância estiver ligada).
+2. **06:58** — job de *wake-up*: `GET /api/ping` (público, sem JWT, resposta `{"status":"ok"}`) para acordar o container antes do timeout do proxy do Render.
+3. **07:00** — job do digest: `POST /api/notifications/daily-digest/trigger` com header `X-Cron-Secret` (sem `Authorization: Bearer`). Resposta **`202 Accepted`** e envio em background.
+4. **Idempotência:** se o e-mail do dia já foi entregue com sucesso (`America/Sao_Paulo`), um segundo `POST` no mesmo dia retorna **`200 OK`** com `"Resumo diário de hoje já foi enviado."` (sem duplicar). Testes manuais no painel usam `?sync=true`; reenvio forçado: `?force=true`.
+5. Com `CRON_SECRET` definido, o `@Scheduled` interno das 7h **não** dispara.
 
 ```mermaid
 sequenceDiagram
     participant Cron as cron-job.org
     participant Render as API Render
     participant Resend as Resend
-    Cron->>Render: POST /api/notifications/daily-digest/trigger<br/>Header X-Cron-Secret
-    Render-->>Cron: 202 Accepted (rápido)
-    Render->>Render: Digest assíncrono
-    Render->>Resend: HTTPS enviar e-mail
+    Cron->>Render: 06:58 GET /api/ping
+    Render-->>Cron: 200 ok
+    Note over Render: cold start termina
+    Cron->>Render: 07:00 POST daily-digest/trigger<br/>X-Cron-Secret
+    Render-->>Cron: 202 Accepted
+    Render->>Resend: HTTPS e-mail diário
 ```
 
-#### Configurar o job no cron-job.org
+#### Jobs no cron-job.org
 
-| Campo | Valor |
-|--------|--------|
-| URL | `https://<sua-api>.onrender.com/api/notifications/daily-digest/trigger` |
-| Método | `POST` |
-| Agendamento | **07:00**, fuso **America/Sao_Paulo** (diário) |
-| Timeout | 30 s (padrão do cron-job.org) |
-| Cabeçalho customizado | `X-Cron-Secret: <mesmo valor de CRON_SECRET no Render>` |
-| `Authorization` | **Não configurar** — a rota do digest ignora JWT quando o secret está correto |
+| Job | URL | Método | Horário (`America/Sao_Paulo`) |
+|-----|-----|--------|-------------------------------|
+| Wake-up | `https://<sua-api>.onrender.com/api/ping` | `GET` | **06:58** |
+| Digest | `https://<sua-api>.onrender.com/api/notifications/daily-digest/trigger` | `POST` | **07:00** |
 
-Não envie `?sync=true` no cron externo (modo assíncrono / `202`).
+| Campo (digest) | Valor |
+|----------------|--------|
+| Timeout | 30 s (padrão) |
+| Cabeçalho | `X-Cron-Secret: <mesmo valor de CRON_SECRET no Render>` |
+| `Authorization` | **Não configurar** |
+| Query | Não usar `?sync=true` no cron; opcional `?force=true` só para reenvio manual |
+
+No wake-up **não** é necessário `X-Cron-Secret`.
 
 #### Conteúdo do digest
 

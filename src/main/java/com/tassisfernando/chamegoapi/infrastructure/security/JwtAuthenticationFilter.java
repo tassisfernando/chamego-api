@@ -29,6 +29,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
+        if (PublicEndpointSupport.isPingGet(request)) {
+            return true;
+        }
         if (!DigestCronSecretSupport.isDigestTriggerPost(request)) {
             return false;
         }

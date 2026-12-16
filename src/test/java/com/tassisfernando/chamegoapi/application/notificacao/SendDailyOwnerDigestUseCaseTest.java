@@ -10,6 +10,7 @@ import com.tassisfernando.chamegoapi.domain.pedido.StatusEntrega;
 import com.tassisfernando.chamegoapi.domain.pedido.StatusPagamento;
 import com.tassisfernando.chamegoapi.domain.pedido.StatusPedido;
 import com.tassisfernando.chamegoapi.infrastructure.config.ChamegoDigestNotificacaoProperties;
+import com.tassisfernando.chamegoapi.infrastructure.notificacao.DailyDigestEnvioIdempotencia;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -50,10 +51,14 @@ class SendDailyOwnerDigestUseCaseTest {
     @Mock
     private DestinoResumoDiarioPort destinoResumoDiarioPort;
 
+    private DailyDigestEnvioIdempotencia envioIdempotencia;
+
     private SendDailyOwnerDigestUseCase useCase;
 
     @BeforeEach
     void setUp() {
+        envioIdempotencia = new DailyDigestEnvioIdempotencia();
+        envioIdempotencia.reiniciarParaTestes();
         useCase = useCaseComEmail(true);
         lenient().when(destinoResumoDiarioPort.nomeProprietaria()).thenReturn("Maressa");
         lenient().when(destinoResumoDiarioPort.emailProprietaria()).thenReturn(EMAIL_PROP);
@@ -71,7 +76,8 @@ class SendDailyOwnerDigestUseCaseTest {
                         EMAIL_PROP,
                         "re_test",
                         "Chamego <onboarding@resend.dev>",
-                        ""));
+                        ""),
+                envioIdempotencia);
     }
 
     @Test
@@ -131,6 +137,37 @@ class SendDailyOwnerDigestUseCaseTest {
 
         assertFalse(resultado.notificacaoEnviada());
         verify(emailNotificationPort, never()).enviarResumo(any(), any(), any(), any());
+    }
+
+    @Test
+    void naoReenviaNoMesmoDiaSemIgnorarIdempotencia() {
+        when(listarPainelAniversariantesUseCase.executar(hoje))
+                .thenReturn(new PainelAniversariantes(
+                        List.of(aniversario("Helena", "31988887777", 0, true)), List.of()));
+        when(listarEntregasAgendadasUseCase.executar(hoje, 7)).thenReturn(new PainelEntregas(List.of(), List.of()));
+        when(emailNotificationPort.enviarResumo(any(), any(), any(), any())).thenReturn(true);
+
+        useCase.executar(hoje, false);
+        var segunda = useCase.executar(hoje, false);
+
+        assertTrue(segunda.resumoJaEnviadoHoje());
+        assertEquals(DailyDigestEnvioIdempotencia.MENSAGEM_JA_ENVIADO, segunda.mensagem());
+        verify(emailNotificationPort, org.mockito.Mockito.times(1)).enviarResumo(any(), any(), any(), any());
+    }
+
+    @Test
+    void permiteReenvioManualComIgnorarIdempotencia() {
+        when(listarPainelAniversariantesUseCase.executar(hoje))
+                .thenReturn(new PainelAniversariantes(
+                        List.of(aniversario("Helena", "31988887777", 0, true)), List.of()));
+        when(listarEntregasAgendadasUseCase.executar(hoje, 7)).thenReturn(new PainelEntregas(List.of(), List.of()));
+        when(emailNotificationPort.enviarResumo(any(), any(), any(), any())).thenReturn(true);
+
+        useCase.executar(hoje, false);
+        var reenvio = useCase.executar(hoje, true);
+
+        assertFalse(reenvio.resumoJaEnviadoHoje());
+        verify(emailNotificationPort, org.mockito.Mockito.times(2)).enviarResumo(any(), any(), any(), any());
     }
 
     @Test

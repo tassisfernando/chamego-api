@@ -45,7 +45,7 @@ class ResumoDiarioTriggerSecurityMockMvcTest {
                 .andExpect(status().isAccepted())
                 .andExpect(jsonPath("$.assincrono").value(true));
 
-        verify(dailyDigestAsyncDispatcher).dispararEmBackground();
+        verify(dailyDigestAsyncDispatcher).dispararEmBackground(false);
         verify(sendDailyOwnerDigestUseCase, never()).executar();
     }
 
@@ -55,7 +55,7 @@ class ResumoDiarioTriggerSecurityMockMvcTest {
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.mensagem").exists());
 
-        verify(dailyDigestAsyncDispatcher, never()).dispararEmBackground();
+        verify(dailyDigestAsyncDispatcher, never()).dispararEmBackground(false);
         verify(sendDailyOwnerDigestUseCase, never()).executar();
     }
 }

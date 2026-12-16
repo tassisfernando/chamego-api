@@ -5,6 +5,7 @@ import com.tassisfernando.chamegoapi.application.cliente.ListarPainelAniversaria
 import com.tassisfernando.chamegoapi.application.pedido.EntregaAgendadaResumo;
 import com.tassisfernando.chamegoapi.application.pedido.ListarEntregasAgendadasUseCase;
 import com.tassisfernando.chamegoapi.infrastructure.config.ChamegoDigestNotificacaoProperties;
+import com.tassisfernando.chamegoapi.infrastructure.notificacao.DailyDigestEnvioIdempotencia;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,27 +23,45 @@ public class SendDailyOwnerDigestUseCase {
     private final EmailNotificationPort emailNotificationPort;
     private final DestinoResumoDiarioPort destinoResumoDiarioPort;
     private final ChamegoDigestNotificacaoProperties digestProperties;
+    private final DailyDigestEnvioIdempotencia envioIdempotencia;
 
     public SendDailyOwnerDigestUseCase(
             ListarPainelAniversariantesUseCase listarPainelAniversariantesUseCase,
             ListarEntregasAgendadasUseCase listarEntregasAgendadasUseCase,
             EmailNotificationPort emailNotificationPort,
             DestinoResumoDiarioPort destinoResumoDiarioPort,
-            ChamegoDigestNotificacaoProperties digestProperties) {
+            ChamegoDigestNotificacaoProperties digestProperties,
+            DailyDigestEnvioIdempotencia envioIdempotencia) {
         this.listarPainelAniversariantesUseCase = listarPainelAniversariantesUseCase;
         this.listarEntregasAgendadasUseCase = listarEntregasAgendadasUseCase;
         this.emailNotificationPort = emailNotificationPort;
         this.destinoResumoDiarioPort = destinoResumoDiarioPort;
         this.digestProperties = digestProperties;
+        this.envioIdempotencia = envioIdempotencia;
     }
 
     @Transactional(readOnly = true)
     public Resultado executar() {
-        return executar(LocalDate.now(FUSO_OPERACAO));
+        return executar(false);
+    }
+
+    @Transactional(readOnly = true)
+    public Resultado executar(boolean ignorarIdempotencia) {
+        return executar(LocalDate.now(FUSO_OPERACAO), ignorarIdempotencia);
     }
 
     @Transactional(readOnly = true)
     public Resultado executar(LocalDate referencia) {
+        return executar(referencia, false);
+    }
+
+    @Transactional(readOnly = true)
+    public Resultado executar(LocalDate referencia, boolean ignorarIdempotencia) {
+        String emailDestino = destinoResumoDiarioPort.emailProprietaria();
+        if (!ignorarIdempotencia && envioIdempotencia.jaEnviadoComSucessoEm(referencia)) {
+            return Resultado.jaEnviadoHoje(referencia, emailDestino);
+        }
+
         var painelAniversarios = listarPainelAniversariantesUseCase.executar(referencia);
         var painelEntregas = listarEntregasAgendadasUseCase.executar(
                 referencia, ListarEntregasAgendadasUseCase.HORIZONTE_PADRAO_DIAS);
@@ -67,7 +86,6 @@ public class SendDailyOwnerDigestUseCase {
 
         var conteudo = new MensagemResumoDiarioProprietaria.Conteudo(
                 hoje, proximos, recentes, entregasHoje, entregasProximas);
-        String emailDestino = destinoResumoDiarioPort.emailProprietaria();
         var texto = MensagemResumoDiarioProprietaria.montar(
                 destinoResumoDiarioPort.nomeProprietaria(), referencia, conteudo);
         if (texto.isEmpty()) {
@@ -78,7 +96,9 @@ public class SendDailyOwnerDigestUseCase {
                     false,
                     false,
                     "NENHUM",
-                    emailDestino);
+                    emailDestino,
+                    false,
+                    null);
         }
 
         if (!digestProperties.emailHabilitado()) {
@@ -89,7 +109,9 @@ public class SendDailyOwnerDigestUseCase {
                     true,
                     false,
                     "DESATIVADO",
-                    emailDestino);
+                    emailDestino,
+                    false,
+                    null);
         }
 
         String assunto = MensagemResumoDiarioProprietaria.assunto(referencia);
@@ -98,6 +120,10 @@ public class SendDailyOwnerDigestUseCase {
                 .orElse(texto.get());
         boolean entregueEmail = emailNotificationPort.enviarResumo(emailDestino, assunto, texto.get(), html);
 
+        if (entregueEmail) {
+            envioIdempotencia.registrarEnvioEmailSucesso(referencia);
+        }
+
         return new Resultado(
                 referencia,
                 conteudo.totalAniversariantes(),
@@ -105,7 +131,9 @@ public class SendDailyOwnerDigestUseCase {
                 true,
                 entregueEmail,
                 "EMAIL",
-                emailDestino);
+                emailDestino,
+                false,
+                null);
     }
 
     private static MensagemResumoDiarioProprietaria.AniversarianteLinha linhaAniversario(AniversarianteResumo item) {
@@ -132,5 +160,21 @@ public class SendDailyOwnerDigestUseCase {
             boolean notificacaoEnviada,
             boolean entreguePorEmail,
             String canal,
-            String emailDestino) {}
+            String emailDestino,
+            boolean resumoJaEnviadoHoje,
+            String mensagem) {
+
+        public static Resultado jaEnviadoHoje(LocalDate data, String emailDestino) {
+            return new Resultado(
+                    data,
+                    0,
+                    0,
+                    false,
+                    false,
+                    "JA_ENVIADO_HOJE",
+                    emailDestino,
+                    true,
+                    DailyDigestEnvioIdempotencia.MENSAGEM_JA_ENVIADO);
+        }
+    }
 }

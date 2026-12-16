@@ -3,6 +3,7 @@ package com.tassisfernando.chamegoapi.infrastructure.config;
 import com.tassisfernando.chamegoapi.infrastructure.security.DigestCronSecretSupport;
 import com.tassisfernando.chamegoapi.infrastructure.security.DigestTriggerAuthFilter;
 import com.tassisfernando.chamegoapi.infrastructure.security.JwtAuthenticationFilter;
+import com.tassisfernando.chamegoapi.infrastructure.security.PublicEndpointSupport;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -38,6 +39,8 @@ public class SegurancaConfig {
                         .requestMatchers("/api/auth/**").permitAll()
                         .requestMatchers("/h2-console", "/h2-console/**").permitAll()
                         .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, PublicEndpointSupport.PING_PATH)
+                        .permitAll()
                         .requestMatchers("/error").permitAll()
                         .requestMatchers(HttpMethod.POST, DigestCronSecretSupport.TRIGGER_POST_PATHS)
                         .permitAll()

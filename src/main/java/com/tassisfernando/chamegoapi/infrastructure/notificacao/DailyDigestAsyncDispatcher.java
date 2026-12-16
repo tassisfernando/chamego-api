@@ -18,9 +18,13 @@ public class DailyDigestAsyncDispatcher {
     }
 
     @Async("digestExecutor")
-    public void dispararEmBackground() {
+    public void dispararEmBackground(boolean ignorarIdempotencia) {
         try {
-            var resultado = sendDailyOwnerDigestUseCase.executar();
+            var resultado = sendDailyOwnerDigestUseCase.executar(ignorarIdempotencia);
+            if (resultado.resumoJaEnviadoHoje()) {
+                LOG.info("Digest assíncrono ignorado em {}: {}.", resultado.data(), resultado.mensagem());
+                return;
+            }
             if (!resultado.notificacaoEnviada()) {
                 LOG.info(
                         "Digest assíncrono omitido em {}: sem aniversários nem entregas na agenda.",
