@@ -154,7 +154,7 @@ O `Dockerfile` e o perfil `prod` são otimizados para **512 MB RAM / ~0.1 vCPU**
 
 | Otimização | Efeito |
 |------------|--------|
-| Fat JAR **extraído** (`jarmode=tools extract`) | Evita descompactar nested JARs a cada boot |
+| Fat JAR **extraído** (`jarmode=tools extract --application-filename application.jar`) | Nome fixo do JAR + sem nested JARs no boot |
 | **AppCDS** (`application.jsa`) gerado no build com o mesmo layout do runtime | Mapeia classes pré-linkadas; CDS do fat JAR + JarLauncher layered era ignorado |
 | `-XX:TieredStopAtLevel=1`, `-XX:+UseSerialGC`, `-XX:CICompilerCount=1` | Menos CPU no JIT/GC durante a subida |
 | `-Xms192m -Xmx384m` | Evita resize do heap; cabe no cgroup de 512 MB |
